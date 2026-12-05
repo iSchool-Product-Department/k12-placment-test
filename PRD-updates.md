@@ -42,3 +42,24 @@ Everything up to 19 November 2026 is in the PRD.
 
 ## 6.3 Read-aloud
 - Listen still only plays when tapped. While it reads, the student can Pause or Start again; while paused, Resume or Start again.
+
+## 5 Placement (5 December 2026)
+- One grade up or down at most. The age gives one grade (age minus 5: 8 is Grade 3, capped 1 to 12) and the test places within one grade of it. The steps are the same, but any step whose every result would land on the same grade is skipped:
+  - Warm-up not passed: one grade below the age, Level 1, flagged. No second warm-up a level lower.
+  - Grade check high when the age is the lower grade of its level (Grade 3, 5, 7...): one grade above the age, no check a level higher.
+  - Grade check high when the age is the upper grade (Grade 4, 6, 8...): grade check one level higher. 0 or 1 right: the age's grade. 2 or 3: one grade above, no final check.
+  - Ages 16 to 18 are unchanged (final check at the top level).
+- Final check: the upper grade now needs 2 of 4 right (was 3 of 4). Simulated: students whose real grade is the upper grade of a pair (4, 6, 8...) placed right about 6 in 10 times instead of 4 in 10; lower-grade students (3, 5, 7...) about 6 in 10 instead of 7.5 in 10, some placed one grade up. Overall 68% right instead of 65%: fewer placed too low, a few more placed too high. Change the sheet's Settings tab to match.
+- Tiers are now Levels: Explorers is Level 1, Creators Level 2, Innovators Level 3. Same cut-offs (45 and 75). The group name is "Grade 4, Level 2". The old pairs of grades (Levels 1 to 6) show as banks L1 to L6, like the question IDs.
+- The student's last screen: "You're ready for" / "Grade 3, Level 2!" (Arabic: "أنت جاهز لـ" / "الصف 3، المستوى 2!"). The level number is now shown to students; the score still is not.
+
+## 7 Admin (5 December 2026)
+- The admin is one simple list: Student, Grade, Level, Overall score (strength %). Search and CSV export stay. The Groups view, filters and the per-test page (journey, answers, flags) are gone.
+- The deployed admin and content need one team login: a username and password set in Vercel as ADMIN_USER and ADMIN_PASSWORD, checked on the server by api/tests.js. Kept until the browser tab closes. This replaces the open demo admin.
+
+## Ready for real use (5 December 2026)
+- Removed everything that was only for the demo: fake students in the admin, fake student codes, phone and email, the "New student" button after a finished test, the simulator's "Run one and open it" (simulated tests never reach the admin), and question health from simulated tests.
+- The student test always uses the official numbers. Content > Settings only tries values in that browser (score table, flowchart, simulator).
+- A build without the Supabase values fails, so a live site can never keep results only in students' browsers.
+- The admin shows the student ID and phone under each name, and the CSV has both. They will come from the student's iSchool record; for now each test gets a mock ID and phone.
+

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import { Activity, BookOpen, Eye, EyeOff, FlaskConical, GitBranch, Layers, Play, Search, Settings2 } from 'lucide-react'
 import clsx from 'clsx'
-import { DEFAULT_CONFIG, POINTS, simulate } from '../engine/engine'
+import { DEFAULT_CONFIG, LEVEL, POINTS, simulate } from '../engine/engine'
 import type { AnswerValue, Config, Question, Tier } from '../engine/types'
 import { BANK, LEVELS } from '../data/ladder'
 import changesJson from '../data/changes.json'
@@ -20,14 +20,14 @@ export default function ContentApp({ route, go }: { route: string[]; go: (h: str
     <div className="mx-auto max-w-6xl px-4 py-6">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div><p className="m-0 text-sm font-extrabold text-orange-deep">Content</p><h1 className="m-0 text-3xl text-deep">Questions and rules</h1></div>
-        <Seg value={tab} set={t => go(`content/${t}`)} items={[['bank', <><BookOpen size={15} /> Question bank</>], ['health', <><Activity size={15} /> Question health</>], ['settings', <><Settings2 size={15} /> Settings</>], ['flow', <><GitBranch size={15} /> Flowchart</>], ['tiers', <><Layers size={15} /> Tiers</>], ['sim', <><FlaskConical size={15} /> Simulator</>]]} />
+        <Seg value={tab} set={t => go(`content/${t}`)} items={[['bank', <><BookOpen size={15} /> Question bank</>], ['health', <><Activity size={15} /> Question health</>], ['settings', <><Settings2 size={15} /> Settings</>], ['flow', <><GitBranch size={15} /> Flowchart</>], ['tiers', <><Layers size={15} /> Levels</>], ['sim', <><FlaskConical size={15} /> Simulator</>]]} />
       </div>
       {tab === 'bank' && <Bank pick={route[2]} />}
       {tab === 'health' && <Health go={go} />}
       {tab === 'settings' && <Settings />}
       {tab === 'flow' && <Flowchart />}
       {tab === 'tiers' && <Tiers />}
-      {tab === 'sim' && <Sim go={go} />}
+      {tab === 'sim' && <Sim />}
     </div>
   )
 }
@@ -50,14 +50,13 @@ function Health({ go }: { go: (h: string) => void }) {
   useEffect(() => { if (state === 'loading') store.loadRemote().then(() => setState('ready'), (e: Error) => setState(e.message)) }, [state])
   const [only, setOnly] = useState<'flagged' | 'all'>('flagged')
   const done = all.filter(t => t.status === 'done')
-  const real = done.filter(t => !t.simulated)
-  const tests = real.length ? real : done
+  const tests = done
   const rows = useMemo(() => questionHealth(BANK, tests), [tests.length, all])
   const shown = only === 'flagged' ? rows.filter(r => r.flags.length) : rows
   if (state === 'loading') return <p className="py-16 text-center font-bold text-soft">Loading tests...</p>
   if (state !== 'ready') return <p className="mx-auto max-w-md py-16 text-center font-bold text-bad">{state}</p>
   return (
-    <Panel title="Question health" sub={`From ${tests.length} finished ${real.length ? 'tests' : 'simulated tests (no real tests yet, so treat this as a demo)'}. A question needs ${MIN_ANSWERS} answers before it can be flagged. ${rows.length} of ${BANK.length} questions have been answered.`}>
+    <Panel title="Question health" sub={`From ${tests.length} finished tests. A question needs ${MIN_ANSWERS} answers before it can be flagged. ${rows.length} of ${BANK.length} questions have been answered.`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Seg small value={only} set={setOnly} items={[['flagged', `Needs a look (${rows.filter(r => r.flags.length).length})`], ['all', `All answered (${rows.length})`]]} />
         <div className="flex flex-wrap gap-1.5">{Object.keys(FLAG_STYLE).map(k => <span key={k} title={FLAG_WHY[k]} className={clsx('rounded-full px-2 py-0.5 text-xs font-bold', FLAG_STYLE[k])}>{k}</span>)}</div>
@@ -66,13 +65,13 @@ function Health({ go }: { go: (h: string) => void }) {
         ? <p className="m-0 py-8 text-center text-sm font-bold text-soft">{rows.length ? 'Nothing needs a look right now.' : 'No answers yet. Results show here once students finish tests.'}</p>
         : <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead><tr className="text-xs text-soft">{['Question', 'Level', 'Difficulty', 'Answers', 'Right', 'Avg time', 'Why'].map((h, i) => <th key={h} className={clsx('px-2 py-1', i >= 3 && i <= 5 ? 'text-end' : 'text-start')}>{h}</th>)}</tr></thead>
+            <thead><tr className="text-xs text-soft">{['Question', 'Bank', 'Difficulty', 'Answers', 'Right', 'Avg time', 'Why'].map((h, i) => <th key={h} className={clsx('px-2 py-1', i >= 3 && i <= 5 ? 'text-end' : 'text-start')}>{h}</th>)}</tr></thead>
             <tbody>{shown.map(r => (
               <tr key={r.q.id} className="hover:bg-mist">
                 <td className="max-w-[340px] border-t border-line px-2 py-2">
                   <button onClick={() => go(`content/bank/${r.q.id}`)} className="text-start"><b className="text-xs text-deep underline decoration-line underline-offset-2">{r.q.id}</b><span className="block truncate">{r.q.q}</span></button>
                 </td>
-                <td className="border-t border-line px-2">{r.q.lv}</td>
+                <td className="border-t border-line px-2">L{r.q.lv}</td>
                 <td className="border-t border-line px-2">{r.q.d}</td>
                 <td className="border-t border-line px-2 text-end tabular-nums">{r.n}</td>
                 <td className="border-t border-line px-2 text-end font-bold tabular-nums">{Math.round(r.right * 100)}%</td>
@@ -105,12 +104,12 @@ function Bank({ pick }: { pick?: string }) {
   const sel_ = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
   return (
     <div className="flex flex-col gap-4">
-      <Panel title="Bank at a glance" sub="100 questions per level. The test draws from these pools. Grade numbers show which grade each pool checks.">
+      <Panel title="Bank at a glance" sub="100 questions per bank (L1 to L6, two grades each). The test draws from these pools. Grade numbers show which grade each pool checks.">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead><tr className="text-xs text-soft"><th className="px-2 py-1 text-start">Level</th><th className="px-2 text-start">Grades</th>{POOLS.map(p => <th key={p} className="px-2 text-end">{p}</th>)}<th className="px-2 text-end">Match</th></tr></thead>
+            <thead><tr className="text-xs text-soft"><th className="px-2 py-1 text-start">Bank</th><th className="px-2 text-start">Grades</th>{POOLS.map(p => <th key={p} className="px-2 text-end">{p}</th>)}<th className="px-2 text-end">Match</th></tr></thead>
             <tbody>{LEVELS.map(L => (
-              <tr key={L.lv} className="hover:bg-mist"><td className="border-t border-line px-2 py-1.5 font-bold">{L.lv} <span className="font-normal text-soft">({L.ages})</span></td><td className="border-t border-line px-2">{2 * L.lv - 1} and {2 * L.lv}</td>
+              <tr key={L.lv} className="hover:bg-mist"><td className="border-t border-line px-2 py-1.5 font-bold">L{L.lv} <span className="font-normal text-soft">({L.ages})</span></td><td className="border-t border-line px-2">{2 * L.lv - 1} and {2 * L.lv}</td>
                 {POOLS.map(p => <td key={p} className="border-t border-line px-2 text-end">{BANK.filter(q => q.lv === L.lv && q.pool === p).length}</td>)}
                 <td className="border-t border-line px-2 text-end">{BANK.filter(q => q.lv === L.lv && q.t === 'Match').length}</td></tr>
             ))}</tbody>
@@ -120,7 +119,7 @@ function Bank({ pick }: { pick?: string }) {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <section className="rounded-3xl border border-line bg-white p-4 shadow-[var(--shadow-card)]">
           <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <select value={f.lv} onChange={sel_('lv')} className="rounded-xl border-2 border-line bg-white px-2 py-2"><option value="">All levels</option>{LEVELS.map(l => <option key={l.lv} value={l.lv}>Level {l.lv}</option>)}</select>
+            <select value={f.lv} onChange={sel_('lv')} className="rounded-xl border-2 border-line bg-white px-2 py-2"><option value="">All banks</option>{LEVELS.map(l => <option key={l.lv} value={l.lv}>L{l.lv} (Grades {2 * l.lv - 1} and {2 * l.lv})</option>)}</select>
             <select value={f.pool} onChange={sel_('pool')} className="rounded-xl border-2 border-line bg-white px-2 py-2"><option value="">All pools</option>{POOLS.map(p => <option key={p}>{p}</option>)}</select>
             <select value={f.d} onChange={sel_('d')} className="rounded-xl border-2 border-line bg-white px-2 py-2"><option value="">All difficulty</option>{['Starter', 'Easy', 'Medium', 'Hard'].map(p => <option key={p}>{p}</option>)}</select>
             <select value={f.t} onChange={sel_('t')} className="rounded-xl border-2 border-line bg-white px-2 py-2"><option value="">All types</option>{types.map(p => <option key={p}>{p}</option>)}</select>
@@ -169,7 +168,7 @@ function Preview({ q }: { q: Question }) {
     <section className="self-start lg:sticky lg:top-20 rounded-3xl border border-line bg-white p-5 shadow-[var(--shadow-card)]">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="text-sm font-extrabold text-deep">{q.id}</span>
-        <span className="text-xs text-soft">{q.old ? `v1: ${q.old}` : 'new in v2'} · Level {q.lv} · {q.grade} · {q.strand}</span>
+        <span className="text-xs text-soft">{q.old ? `v1: ${q.old}` : 'new in v2'} · L{q.lv} · {q.grade} · {q.strand}</span>
         <div className="ms-auto flex gap-2">
           <Seg value={lang} set={l => { setLang(l); setV(null) }} items={[['en', 'EN'], ['ar', 'عربي']]} small />
           <button onClick={() => setShow(!show)} className="flex items-center gap-1 rounded-full border-2 border-line px-2.5 text-xs font-bold">{show ? <EyeOff size={14} /> : <Eye size={14} />} Key</button>
@@ -196,28 +195,25 @@ function Settings() {
   const set = (k: keyof Config, v: number) => store.setConfig({ ...cfg, [k]: v })
   const fields: [keyof Config, string, number][] = [
     ['warmPass', 'Warm-up: pass at (of 3 logic)', 3], ['knowUp', 'Grade check: one level higher at (of 3)', 3], ['knowLow', 'Grade check: lower grade at or below (of 3)', 3],
-    ['gradeUpper', 'Final check: upper grade at (of 4)', 4], ['coreAt', 'Tier: Creators starts at strength', 100], ['advAt', 'Tier: Innovators starts at strength', 100],
+    ['gradeUpper', 'Final check: upper grade at (of 4)', 4], ['coreAt', 'Level 2 starts at strength', 100], ['advAt', 'Level 3 starts at strength', 100],
     ['fastSec', 'Fast answer: seconds', 10], ['fastCount', 'Fast answers before a flag', 15],
   ]
   const r = range
   const table: [string, string, string][] = [
     ['Warm-up', r(cfg.warmPass, 3), 'Grade check at the age level'],
-    ['Warm-up', r(0, cfg.warmPass - 1), 'Warm-up one level lower. Ages 6 to 7: Grade 1, Explorers'],
-    ['Warm-up one level lower', r(cfg.warmPass, 3), 'Final check at that level'],
-    ['Warm-up one level lower', r(0, cfg.warmPass - 1), 'Lower grade of that level, Explorers'],
+    ['Warm-up', r(0, cfg.warmPass - 1), 'One grade below the age, Level 1 (Grade 1 at ages 6 and 7)'],
     ['Grade check', r(0, cfg.knowLow), 'Lower grade of the age level'],
     ['Grade check', r(cfg.knowLow + 1, cfg.knowUp - 1), 'Final check at the age level'],
-    ['Grade check', r(cfg.knowUp, 3), 'Grade check one level higher. Ages 16 to 18: final check'],
+    ['Grade check', r(cfg.knowUp, 3), 'Age at the upper grade of its level: grade check one level higher. Age at the lower grade: one grade above the age. Ages 16 to 18: final check'],
     ['Grade check one level higher', r(0, cfg.knowLow), 'Upper grade of the age level'],
-    ['Grade check one level higher', r(cfg.knowLow + 1, cfg.knowUp - 1), 'Lower grade of the higher level'],
-    ['Grade check one level higher', r(cfg.knowUp, 3), 'Final check at the higher level'],
+    ['Grade check one level higher', r(cfg.knowLow + 1, 3), 'One grade above the age'],
     ['Final check', r(0, cfg.gradeUpper - 1), 'Lower grade'],
     ['Final check', r(cfg.gradeUpper, 4), 'Upper grade'],
   ]
   return (
     <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
       <div className="flex flex-col gap-4">
-        <Panel title="Settings" sub="Change and try them. New tests use these values. Saved in this browser.">
+        <Panel title="Settings" sub="Try values here: they change the table, flowchart and Simulator in this browser only. The real test always uses the official numbers (the sheet's Settings tab, set in engine.ts).">
           <div className="space-y-2">
             {fields.map(([k, label, max]) => (
               <label key={k} className="grid grid-cols-[1fr_76px] items-center gap-2 text-sm">
@@ -238,9 +234,9 @@ function Settings() {
         </Panel>
         <Panel title="Edge cases">
           <ul className="m-0 space-y-1.5 ps-5 text-sm">
-            <li><b>Only the number of right answers moves the student.</b> Which questions were right only affects the tier.</li>
-            <li><b>Missed the starter</b> but got both puzzles: the warm-up still passes. Flag "check digital basics", tier at most Creators.</li>
-            <li><b>Level 1 warm-up fails</b>: no level below, so Grade 1, Explorers, flagged. This is the shortest test (3 questions).</li>
+            <li><b>Only the number of right answers moves the student.</b> Which questions were right only affects the level (1 to 3).</li>
+            <li><b>Missed the starter</b> but got both puzzles: the warm-up still passes. Flag "check digital basics", at most Level 2.</li>
+            <li><b>Warm-up fails</b>: one grade below the age, Level 1, flagged. This is the shortest test (3 questions).</li>
             <li><b>Ages 16 to 18 and strong</b>: no level above, so straight to the final check.</li>
             <li><b>No unseen question at the asked difficulty</b>: any unseen question from the same pool and level. Shown in the team view.</li>
             <li><b>Closed the page</b>: within 24 hours the student continues where they stopped. After that the test expires.</li>
@@ -253,7 +249,7 @@ function Settings() {
 }
 
 /* ---------------------------------------------------------------- flowchart (PRD 5.2, 5.3) */
-type Node = 'practice' | 'warm' | 'down' | 'know' | 'up' | 'final' | 'tier'
+type Node = 'practice' | 'warm' | 'know' | 'up' | 'final' | 'tier'
 type Branch = { score: string; to: Node | null; end?: string }
 function Flowchart() {
   const cfg = useConfig()
@@ -261,17 +257,16 @@ function Flowchart() {
   const [sel, setSel] = useState<Node>('warm')
   const N: Record<Node, { title: string; qs: string; mix: string; out: Branch[] }> = {
     practice: { title: 'Practice', qs: '1, not scored', mix: 'Teaches the controls and checks reading. Ages 6 to 9 drag, older students tap.', out: [{ score: 'Always', to: 'warm' }] },
-    warm: { title: 'Warm-up', qs: 'Up to 4 at the age level', mix: '1 starter (not scored), then up to 3 medium logic. The third only comes after a miss.', out: [{ score: r(cfg.warmPass, 3), to: 'know' }, { score: r(0, cfg.warmPass - 1), to: 'down', end: 'Ages 6 to 7: Grade 1, Explorers' }] },
-    down: { title: 'Warm-up one level lower', qs: 'Up to 4', mix: 'Same mix, one level lower', out: [{ score: r(cfg.warmPass, 3), to: 'final' }, { score: r(0, cfg.warmPass - 1), to: null, end: 'Lower grade of that level, Explorers' }] },
-    know: { title: 'Grade check', qs: 'Up to 3 at the age level', mix: 'Lower grade easy and medium, upper grade medium. No hard. Stops once decided.', out: [{ score: r(0, cfg.knowLow), to: null, end: 'Lower grade of the age level' }, { score: r(cfg.knowLow + 1, cfg.knowUp - 1), to: 'final' }, { score: r(cfg.knowUp, 3), to: 'up', end: 'Ages 16 to 18 go to the final check' }] },
-    up: { title: 'Grade check one level higher', qs: 'Up to 3', mix: 'Same mix, one level higher. Only for strong students.', out: [{ score: r(0, cfg.knowLow), to: null, end: 'Upper grade of the age level' }, { score: r(cfg.knowLow + 1, cfg.knowUp - 1), to: null, end: 'Lower grade of the higher level' }, { score: r(cfg.knowUp, 3), to: 'final' }] },
+    warm: { title: 'Warm-up', qs: 'Up to 4 at the age level', mix: '1 starter (not scored), then up to 3 medium logic. The third only comes after a miss.', out: [{ score: r(cfg.warmPass, 3), to: 'know' }, { score: r(0, cfg.warmPass - 1), to: null, end: 'One grade below the age, Level 1' }] },
+    know: { title: 'Grade check', qs: 'Up to 3 at the age level', mix: 'Lower grade easy and medium, upper grade medium. No hard. Stops once decided.', out: [{ score: r(0, cfg.knowLow), to: null, end: 'Lower grade of the age level' }, { score: r(cfg.knowLow + 1, cfg.knowUp - 1), to: 'final' }, { score: r(cfg.knowUp, 3), to: 'up', end: 'Only if the age is the upper grade of its level; otherwise one grade above the age. Ages 16 to 18 go to the final check' }] },
+    up: { title: 'Grade check one level higher', qs: 'Up to 3', mix: 'Same mix, one level higher. Only for strong students.', out: [{ score: r(0, cfg.knowLow), to: null, end: 'Upper grade of the age level' }, { score: r(cfg.knowLow + 1, 3), to: null, end: 'One grade above the age' }] },
     final: { title: 'Final check', qs: 'Up to 4', mix: '3 lower-grade questions and 1 grade task. A hard one only after all right so far. Stops once decided, the grade task is always shown.', out: [{ score: r(0, cfg.gradeUpper - 1), to: 'tier', end: 'Lower grade' }, { score: r(cfg.gradeUpper, 4), to: 'tier', end: 'Upper grade' }] },
-    tier: { title: 'Tier', qs: 'No questions', mix: 'Strength from the answers at the placed level', out: [{ score: `below ${cfg.coreAt}`, to: null, end: 'Explorers' }, { score: `${cfg.coreAt} to ${cfg.advAt - 1}`, to: null, end: 'Creators' }, { score: `${cfg.advAt}+`, to: null, end: 'Innovators' }] },
+    tier: { title: 'Level', qs: 'No questions', mix: 'Strength from the answers at the placed grade pair', out: [{ score: `below ${cfg.coreAt}`, to: null, end: 'Level 1' }, { score: `${cfg.coreAt} to ${cfg.advAt - 1}`, to: null, end: 'Level 2' }, { score: `${cfg.advAt}+`, to: null, end: 'Level 3' }] },
   }
   const into = (n: Node) => (Object.keys(N) as Node[]).filter(k => N[k].out.some(b => b.to === n))
   const lit = (n: Node) => n === sel || into(sel).includes(n) || N[sel].out.some(b => b.to === n)
   // Main road left to right; the two side roads sit under the step they branch from.
-  const cols: Node[][] = [['practice'], ['warm', 'down'], ['know'], ['up'], ['final'], ['tier']]
+  const cols: Node[][] = [['practice'], ['warm'], ['know'], ['up'], ['final'], ['tier']]
   return (
     <Panel title="How a student moves through the test" sub="Click a step to see where students come from and where they go. Numbers come from Settings.">
       <div className="overflow-x-auto pb-2">
@@ -300,7 +295,7 @@ function Flowchart() {
       <div className="mt-3 rounded-2xl bg-mist p-4 text-sm">
         <b className="text-deep">{N[sel].title}.</b> {N[sel].mix}.
         {into(sel).length > 0 && <> Students arrive from {into(sel).map(k => N[k].title).join(' or ')}.</>}
-        <span className="text-soft"> The test never moves a student more than one level from their age.</span>
+        <span className="text-soft"> The test never places a student more than one grade above or below their age (age minus 5: 8 is Grade 3).</span>
       </div>
     </Panel>
   )
@@ -311,11 +306,11 @@ function Tiers() {
   const cfg = useConfig()
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <Panel title="Three tiers inside each grade" sub="Same questions as before. The tier uses the answers the test already has.">
+      <Panel title="Three levels inside each grade" sub="Same questions as before. The level uses the answers the test already has.">
         <div className="relative mb-6 mt-4 flex h-10 overflow-hidden rounded-full text-sm font-extrabold">
-          <div className="grid place-items-center bg-[#FFE2CC] text-orange-deep" style={{ width: `${cfg.coreAt}%` }}>Explorers</div>
-          <div className="grid place-items-center bg-[#CFE7FF] text-deep" style={{ width: `${cfg.advAt - cfg.coreAt}%` }}>Creators</div>
-          <div className="grid flex-1 place-items-center bg-[#FFF1A6] text-[#8A6A00]">Innovators</div>
+          <div className="grid place-items-center bg-[#FFE2CC] text-orange-deep" style={{ width: `${cfg.coreAt}%` }}>Level 1</div>
+          <div className="grid place-items-center bg-[#CFE7FF] text-deep" style={{ width: `${cfg.advAt - cfg.coreAt}%` }}>Level 2</div>
+          <div className="grid flex-1 place-items-center bg-[#FFF1A6] text-[#8A6A00]">Level 3</div>
         </div>
         <div className="-mt-4 mb-4 flex justify-between text-xs font-bold text-soft"><span>0</span><span style={{ marginInlineStart: `${cfg.coreAt - 4}%` }}>{cfg.coreAt}</span><span>{cfg.advAt}</span><span>100</span></div>
         {(['Explorers', 'Creators', 'Innovators'] as Tier[]).map(t => <div key={t} className="mb-2 flex items-center gap-3"><TierBadge tier={t} /><span className="text-sm">{TIER_STYLE[t].blurb}</span></div>)}
@@ -327,10 +322,10 @@ function Tiers() {
         <p className="m-0 text-sm">Strength = points earned ÷ points possible × 100.</p>
         <h4 className="mb-1 mt-4 text-deep">Caps</h4>
         <ul className="m-0 space-y-1 ps-5 text-sm">
-          <li>Failed the warm-up at Level 1, or both warm-ups: <b>Explorers</b>.</li>
-          <li>3 of 3 on the grade check one level higher: <b>Innovators</b>.</li>
-          <li>Missed a digital literacy starter: <b>at most Creators</b>.</li>
-          <li>4 or more answers in under 3 seconds: <b>at most Creators</b>.</li>
+          <li>Failed the warm-up: <b>Level 1</b>.</li>
+          <li>3 of 3 on the grade check one level higher: <b>Level 3</b>.</li>
+          <li>Missed a digital literacy starter: <b>at most Level 2</b>.</li>
+          <li>4 or more answers in under 3 seconds: <b>at most Level 2</b>.</li>
         </ul>
         <h4 className="mb-1 mt-4 text-deep">Confidence</h4>
         <p className="m-0 text-sm">7+ questions at the final level: high. 4 to 6: medium. 3 or fewer: the teacher confirms in session 1.</p>
@@ -340,7 +335,7 @@ function Tiers() {
 }
 
 /* ---------------------------------------------------------------- simulator */
-function Sim({ go }: { go: (h: string) => void }) {
+function Sim() {
   const cfg = useConfig()
   const [ab, setAb] = useState(3.5)
   const [age, setAge] = useState(10)
@@ -354,21 +349,19 @@ function Sim({ go }: { go: (h: string) => void }) {
     }
     setRes({ grades, q: q / N, m: m / N })
   }
-  const one = () => { const r = simulate(ab, age, BANK, cfg, Math.random, 'Simulated student'); store.save(r); go(`admin/${r.id}`) }
   const max = res ? Math.max(...Object.values(res.grades).map(g => g.Explorers + g.Creators + g.Innovators)) : 1
   return (
     <div className="grid gap-4 md:grid-cols-[340px_minmax(0,1fr)]">
       <Panel title="Simulated students" sub="Simulated students answer at random, more often right on questions at or below their skill.">
-        <label className="block text-sm font-bold">Skill level: {ab.toFixed(1)} <span className="font-normal text-soft">(about Level {Math.round(ab)})</span></label>
+        <label className="block text-sm font-bold">Skill level: {ab.toFixed(1)} <span className="font-normal text-soft">(about L{Math.round(ab)})</span></label>
         <input type="range" min={1} max={7} step={0.1} value={ab} onChange={e => setAb(+e.target.value)} className="w-full accent-[#056FEC]" />
         <label className="mt-3 block text-sm font-bold">Age: {age}</label>
         <input type="range" min={6} max={18} value={age} onChange={e => setAge(+e.target.value)} className="w-full accent-[#FF7F1C]" />
         <div className="mt-4 flex flex-wrap gap-2">
           <button onClick={run} className="flex items-center gap-1.5 rounded-full bg-orange px-4 py-2 font-extrabold text-white"><Play size={15} /> Run 300</button>
-          <button onClick={one} className="rounded-full border-2 border-line px-4 py-2 font-bold hover:border-blue">Run one and open it</button>
         </div>
       </Panel>
-      <Panel title="Where they land" sub="Grade and tier for 300 runs.">
+      <Panel title="Where they land" sub="Grade and level for 300 runs.">
         {!res ? <p className="text-soft">Press Run 300.</p> : (
           <>
             <div className="space-y-2">
@@ -376,13 +369,13 @@ function Sim({ go }: { go: (h: string) => void }) {
                 <div key={g} className="grid grid-cols-[72px_1fr_44px] items-center gap-2 text-sm font-bold">
                   <span>Grade {g}</span>
                   <div className="flex h-6 overflow-hidden rounded-lg bg-sky" style={{ width: `${((t.Explorers + t.Creators + t.Innovators) / max) * 100}%` }}>
-                    {(['Explorers', 'Creators', 'Innovators'] as Tier[]).map(k => <motion.i key={k} initial={{ width: 0 }} animate={{ width: `${(t[k] / (t.Explorers + t.Creators + t.Innovators)) * 100}%` }} style={{ background: TIER_STYLE[k].dot }} title={`${k}: ${t[k]}`} />)}
+                    {(['Explorers', 'Creators', 'Innovators'] as Tier[]).map(k => <motion.i key={k} initial={{ width: 0 }} animate={{ width: `${(t[k] / (t.Explorers + t.Creators + t.Innovators)) * 100}%` }} style={{ background: TIER_STYLE[k].dot }} title={`Level ${LEVEL[k]}: ${t[k]}`} />)}
                   </div>
                   <span className="text-end">{Math.round(((t.Explorers + t.Creators + t.Innovators) / 300) * 100)}%</span>
                 </div>
               ))}
             </div>
-            <div className="mt-3 flex gap-3 text-xs font-bold">{(['Explorers', 'Creators', 'Innovators'] as Tier[]).map(k => <span key={k} className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full" style={{ background: TIER_STYLE[k].dot }} />{k}</span>)}</div>
+            <div className="mt-3 flex gap-3 text-xs font-bold">{(['Explorers', 'Creators', 'Innovators'] as Tier[]).map(k => <span key={k} className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full" style={{ background: TIER_STYLE[k].dot }} />Level {LEVEL[k]}</span>)}</div>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div className="rounded-2xl bg-sky p-3"><div className="text-xs font-bold text-soft">Average questions</div><div className="text-2xl font-extrabold text-deep">{res.q.toFixed(1)}</div></div>
               <div className="rounded-2xl bg-sky p-3"><div className="text-xs font-bold text-soft">Average minutes (estimate)</div><div className="text-2xl font-extrabold text-deep">{res.m.toFixed(1)}</div></div>

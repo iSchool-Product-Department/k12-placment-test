@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import bankJson from '../data/bank.json'
-import { answer, check, groupName, isExpired, pointsOf, correctAnswer, currentQuestion, DEFAULT_CONFIG, newTest, seeded, simulate, sortBoxes, splitPair } from './engine'
+import { answer, check, groupName, LEVEL, startGrade, isExpired, pointsOf, correctAnswer, currentQuestion, DEFAULT_CONFIG, newTest, seeded, simulate, sortBoxes, splitPair } from './engine'
 import type { Question, TestRecord } from './types'
 import { blockIndents, codeIndents, isBlockOrder, isCodeOrder } from '../question/codeLines'
 import { ICONS } from '../question/icons'
@@ -117,11 +117,11 @@ describe('answer keys', () => {
 })
 
 describe('tiers and resume (PRD 5.5, 6.8)', () => {
-  it('a grade task is worth 3 points, and the group name is tier plus grade', () => {
+  it('a grade task is worth 3 points, and the group name is grade plus level', () => {
     for (const q of bank.filter(q => q.pool === 'Grade task')) expect(pointsOf(q), q.id).toBe(3)
     expect(pointsOf(bank.find(q => q.pool === 'Lower grade' && q.d === 'Easy')!)).toBe(1)
     const r = play(12, [[1, 1, 1], [1, 1, 0], [1, 1, 1, 1]])
-    expect(groupName(r)).toBe(`${r.tier!.tier} G8`)
+    expect(groupName(r)).toBe(`Grade 8, Level ${LEVEL[r.tier!.tier]}`)
   })
   it('an unfinished test expires after 24 hours; a finished one never does', () => {
     const r = newTest({ name: 't', age: 9, lang: 'en' }, bank, seeded(1))
@@ -146,13 +146,12 @@ describe('every possible score (Adaptive Rules tab)', () => {
       expect(r.answers.length).toBe(w.length) // [1, 0, 0]: the third logic question cannot help, so it is not asked
     }
   })
-  it('warm-up fail above Level 1 goes one level down', () => {
-    const r = play(10, [[1, 0, 0], [1, 1, 1], [1, 1, 1, 1]]) // L3 fail, L2 pass, final check 3 right then the grade task
-    expect(r.steps.map(s => s.name)).toEqual(['warmup', 'warmupDown', 'grade'])
-    expect(grade(r)).toBe(4); expect(r.answers.length).toBe(10)
-  })
-  it('fails both warm-ups: lower grade of S-1, Explorers, in 6 questions', () => {
-    const r = play(10, [[1, 0, 0], [1, 0, 0]]); expect(grade(r)).toBe(3); expect(r.tier!.tier).toBe('Explorers'); expect(r.flags).toContain('failBoth'); expect(r.answers.length).toBe(6)
+  it('warm-up fail above Level 1: one grade below the age, Explorers, no second warm-up', () => {
+    for (const [age, g] of [[10, 4], [9, 3]]) {
+      const r = play(age, [[1, 0, 0]])
+      expect(r.steps.map(s => s.name)).toEqual(['warmup']); expect(grade(r)).toBe(g)
+      expect(r.tier!.tier).toBe('Explorers'); expect(r.flags).toContain('failL1'); expect(r.answers.length).toBe(3)
+    }
   })
   it('grade check 0 or 1 of 3 places the lower grade of S', () => {
     expect(grade(play(12, [[1, 1, 1], [0, 0]]))).toBe(7)
@@ -162,14 +161,26 @@ describe('every possible score (Adaptive Rules tab)', () => {
     const r = play(12, [[1, 1, 1], [1, 1, 0], [1, 1, 1, 0]])
     expect(r.steps.map(s => s.name)).toEqual(['warmup', 'know', 'grade']); expect(grade(r)).toBe(8)
   })
-  it('grade check 3 of 3 goes up; up-check 0-1 => upper grade of S, 2 => lower of S+1, 3 => final check', () => {
-    expect(grade(play(8, [[1, 1, 1], [1, 1, 1], [1, 0, 0]]))).toBe(4)
-    expect(grade(play(8, [[1, 1, 1], [1, 1, 1], [1, 1, 0]]))).toBe(5)
-    expect(grade(play(8, [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1, 0]]))).toBe(6)
+  it('grade check 3 of 3, age at the upper grade (9 is Grade 4): up-check 0-1 => Grade 4, 2-3 => Grade 5, no final check', () => {
+    expect(grade(play(9, [[1, 1, 1], [1, 1, 1], [1, 0, 0]]))).toBe(4)
+    expect(grade(play(9, [[1, 1, 1], [1, 1, 1], [1, 1, 0]]))).toBe(5)
+    const r = play(9, [[1, 1, 1], [1, 1, 1], [1, 1, 1]])
+    expect(r.steps.map(s => s.name)).toEqual(['warmup', 'know', 'knowUp']); expect(grade(r)).toBe(5)
+  })
+  it('grade check 3 of 3, age at the lower grade (8 is Grade 3): straight to Grade 4, no up-check', () => {
+    const r = play(8, [[1, 1, 1], [1, 1, 1]])
+    expect(r.steps.map(s => s.name)).toEqual(['warmup', 'know']); expect(grade(r)).toBe(4)
   })
   it('perfect up-check flags and makes Innovators', () => {
-    const r = play(8, [[1, 1, 1], [1, 1, 1], [1, 1, 1], [0, 0, 0]])
+    const r = play(9, [[1, 1, 1], [1, 1, 1], [1, 1, 1]])
     expect(r.flags).toContain('perfectUp'); expect(r.tier!.tier).toBe('Innovators'); expect(grade(r)).toBe(5)
+  })
+  it('never more than one grade above or below the age', () => {
+    const rng = seeded(11)
+    for (let age = 6; age <= 18; age++) for (let k = 0; k < 40; k++) {
+      const r = simulate(rng() * 8 - 1, age, bank, DEFAULT_CONFIG, rng)
+      expect(Math.abs(grade(r) - startGrade(age)), `age ${age}`).toBeLessThanOrEqual(1)
+    }
   })
   it('Level 6 with a high grade check goes straight to the final check', () => {
     const r = play(17, [[1, 1, 1], [1, 1, 1], [1, 1, 1, 1]]); expect(r.steps.map(s => s.name)).toEqual(['warmup', 'know', 'grade']); expect(grade(r)).toBe(12)
@@ -182,7 +193,7 @@ describe('every possible score (Adaptive Rules tab)', () => {
       expect(fin.slice(1).some(q => q.d === 'Hard' && q.pool !== 'Grade task'), `seed ${seed}`).toBe(false)
       expect(fin.at(-1)!.pool).toBe('Grade task')
     }
-    const decided = play(12, [[1, 1, 1], [1, 1, 0], [0, 0, 1]]) // 0 of 2: cannot reach 3, so straight to the grade task
+    const decided = play(12, [[1, 1, 1], [1, 1, 0], [1, 1, 1]]) // 2 of 2: already at the upper-grade mark, so straight to the grade task
     expect(decided.answers.filter(a => a.step === 'grade').map(a => byId.get(a.qid)!.pool)).toEqual(['Lower grade', 'Lower grade', 'Grade task'])
   })
   it('a hard question right with an easy one wrong flags odd', () => {
