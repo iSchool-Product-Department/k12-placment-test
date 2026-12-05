@@ -93,7 +93,7 @@ function Tests() {
   const list = tests.filter(t => !needle || `${t.name} ${t.code} ${t.phone}`.toLowerCase().replace(/\s/g, '').includes(needle))
   const th = 'border-b border-line px-3 py-2 text-start font-bold'
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6">
+    <div className="mx-auto max-w-screen-2xl px-4 py-6 sm:px-8">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div><p className="m-0 text-sm font-extrabold text-orange-deep">Admin</p><h1 className="m-0 text-3xl text-deep">Placement tests</h1><p className="m-0 text-sm text-soft">{tests.length} finished tests.</p></div>
         {cloudOn && <button onClick={() => store.loadRemote()} className="flex items-center gap-1.5 rounded-full border-2 border-line bg-white px-3 py-1.5 text-sm font-bold text-soft hover:border-blue"><RotateCcw size={14} /> Refresh</button>}

@@ -38,7 +38,7 @@ export default function StudentApp({ lang }: { lang: Lang }) {
   return (
     <div className="relative min-h-[calc(100dvh-64px)] overflow-hidden">
       <Backdrop theme={phase === 'welcome' || phase === 'resume' ? 'none' : band} />
-      <div className={clsx('relative mx-auto px-4 pb-10 pt-4 sm:pt-6', phase === 'test' ? 'max-w-5xl' : 'max-w-3xl')}>
+      <div className={clsx('relative mx-auto px-4 pb-10 pt-4 sm:pt-6', phase === 'test' ? 'max-w-screen-xl sm:px-8' : 'max-w-3xl')}>
         <AnimatePresence mode="wait">
           {phase === 'welcome' && <motion.div key="w" {...fade}><Welcome {...{ t, band, name, setName, age, setAge }} onStart={() => setPhase('practice')} /></motion.div>}
           {phase === 'resume' && rec && (
@@ -270,7 +270,7 @@ function TestRun({ rec, lang, band, onAnswer }: { rec: TestRecord; lang: Lang; b
       </div>
       <AnimatePresence mode="wait">
         {/* Text-only questions get a narrower card with bigger answers; pictures, code and drag questions use the full width. */}
-        <motion.div key={q.id} className={clsx('mx-auto w-full', !roomy(q) && 'max-w-3xl')} initial={{ opacity: 0, x: lang === 'ar' ? -24 : 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
+        <motion.div key={q.id} className={clsx('mx-auto w-full', !roomy(q) && 'max-w-5xl')} initial={{ opacity: 0, x: lang === 'ar' ? -24 : 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
           <Card>
             <QuestionView q={q} lang={lang} band={band} value={value} onChange={setValue} salt={rec.id} locked={locked} onPlayed={() => setPlayedId(q.id)}
               listenHot={rec.practice?.readHelp} tapMode={rec.practice?.tapMode} />
