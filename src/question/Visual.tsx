@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { Question } from '../engine/types'
 import type { Lang } from '../i18n'
 import { Scene, hasScene } from './Scene'
+import { sfx } from '../sound'
 
 /* ------------------------------------------------------------------ live stages (grid and number line)
    Keyed by question ID. Check the stage again whenever its question changes in the sheet. */
@@ -98,7 +99,7 @@ function runStage(svg: SVGSVGElement, sp: Sim, choice: string | string[] | null,
         if (tok !== simTok) return
         const nv = v + h
         arcs.innerHTML += `<path d="M${X(v)} 104 Q${(X(v) + X(nv)) / 2} ${h > 0 ? 40 : 60} ${X(nv)} 104" fill="none" stroke="#056FEC" stroke-width="3" stroke-dasharray="6 6"/>`
-        v = nv; ag.style.transform = `translate(${X(v)}px,92px)`; await wait(per)
+        v = nv; sfx.step(); ag.style.transform = `translate(${X(v)}px,92px)`; await wait(per)
       }
     })()
   }
@@ -119,7 +120,7 @@ function runStage(svg: SVGSVGElement, sp: Sim, choice: string | string[] | null,
     await wait(80); ag.style.transition = `transform ${Math.min(420, per - 40)}ms ease, opacity .3s`
     for (const act of acts) {
       if (tok !== simTok) return
-      if (act === 'L' || act === 'R') { a += act === 'L' ? -90 : 90; ag.style.transform = tr(c, r, a) }
+      if (act === 'L' || act === 'R') { sfx.step(); a += act === 'L' ? -90 : 90; ag.style.transform = tr(c, r, a) }
       else if (act === 'O') { open = true; svg.querySelectorAll<SVGGElement>('.wall').forEach(w => (w.style.opacity = '.15')) }
       else if (act === 'W') await wait(per)
       else if (act === 'N') { /* collect: nothing to show either way */ }
@@ -127,6 +128,7 @@ function runStage(svg: SVGSVGElement, sp: Sim, choice: string | string[] | null,
         let d: [number, number]
         if (act === 'F') { const k = (((a % 360) + 360) % 360) / 90; d = ([[0, -1], [1, 0], [0, 1], [-1, 0]] as [number, number][])[k] } else { d = DIRS[act]; a = ANG[act] }
         const nc = c + d[0], nr = r + d[1]; n++
+        if (blocked(nc, nr)) sfx.bump(); else sfx.step()
         if (cnt) cnt.textContent = (sp.count === 'F' ? 'move forward: ' : 'steps: ') + n
         if (blocked(nc, nr)) { ag.style.transform = `translate(${P + (c + d[0] * 0.35) * C + C / 2}px,${P + (r + d[1] * 0.35) * C + C / 2}px) rotate(${NOROT.has(sp.a) ? 0 : a}deg)`; await wait(380); ag.style.transform = tr(c, r, a); await wait(300); return }
         c = nc; r = nr; ag.style.transform = tr(c, r, a)

@@ -14,7 +14,8 @@ Every decision made while building goes into `PRD-updates.md` (by PRD section) u
 - 3 to 15 questions. The first is always a Starter, and it does not count toward the warm-up. Warm-up passes at 2 of 3 logic, so one slip is forgiven. No hard question before the final check; there, a hard one only after all right so far. A step stops once it is decided; the grade task is always shown.
 - Never more than one grade above or below the age's grade (age minus 5: 8 is Grade 3). A step whose every result lands on the same grade is skipped.
 - Levels 1, 2, 3 inside each grade (stored in code and data as Explorers, Creators, Innovators; never shown by those names). Group name is "Grade 4, Level 2". The old pairs of grades are banks L1 to L6 on screen, so "Level" only means 1 to 3.
-- Students see only their grade and level: "You're ready for Grade 4, Level 2!". Never the score, strength or right and wrong.
+- Students never see their result (grade, level, score or right and wrong). The last screen says only "Congratulations!" and "Our team will contact you soon.", with the progress-bar rocket taking off.
+- Sound effects (`src/sound.ts`, made in code, no files): a tap on picking an answer, a quick three-note climb on Next, a liftoff chime on the last screen, steps and bumps while a stage plays. Never different for right or wrong. A speaker button in the student top bar mutes them (remembered on the device); it does not mute Listen.
 - Read-aloud plays only when the student taps Listen. Never on its own. Pause, Resume and Start again while it reads.
 - Option pictures stay big enough to read. Students should not scroll to reach the answers.
 - Stages (robot, bee, number line) stay still while the student answers. Next locks the answer, plays it, then moves on by itself. Never let a student change an answer after Next.
@@ -23,8 +24,8 @@ Every decision made while building goes into `PRD-updates.md` (by PRD section) u
 - Say Lower grade and Upper grade, and real grade numbers (Grade 1 to 12). Never "Grade A" or "Grade B".
 
 ## Views
-- Student `/`, Admin `/admin`, Content `/content/<tab>`. Real paths in `App.tsx`; `vercel.json` sends every non-API path to index.html. Old `#/` links redirect.
-- Admin is for the team that talks to parents. It lists finished tests only, one row each: student, grade, level, overall score (strength %). No detail page.
+- Student `/`, Admin `/admin`, Content `/content/<tab>` (Stages, `/content/stages`, plays every robot, bee, game and picture stage on its own). Real paths in `App.tsx`; `vercel.json` sends every non-API path to index.html. Old `#/` links redirect.
+- Admin is for the team that talks to parents. It lists finished tests only, one row each: student (ID and phone under the name), grade, level, overall score (strength %). Clicking a row opens a simple reason for operations and sales: started at Grade X, arrow, placed in Grade Y, a 3-bar level meter, and one plain sentence (also the CSV "Reason" column). Keep it that simple. No detail page.
 
 ## Brand and copy
 - Colors in `src/index.css` (@theme). Blue leads, orange accents, a little gold. Light screens at every age, no dark mode.

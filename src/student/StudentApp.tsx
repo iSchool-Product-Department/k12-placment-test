@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { DndContext, useDraggable, useDroppable, type DragEndEvent } from '@dnd-kit/core'
 import { Apple, ArrowRight, Minus, Plus, Rocket, ShoppingBasket, Star, Volleyball } from 'lucide-react'
 import clsx from 'clsx'
-import { DEFAULT_CONFIG, LEVEL, aboutTotal, answer, currentQuestion, newTest } from '../engine/engine'
+import { DEFAULT_CONFIG, aboutTotal, answer, currentQuestion, newTest } from '../engine/engine'
 import type { AnswerValue, Practice, TestRecord } from '../engine/types'
 import { BANK, BY_ID } from '../data/ladder'
 import { T, bandOf, type Band, type Lang } from '../i18n'
@@ -12,7 +12,7 @@ import { QuestionView, roomy, stableShuffle } from '../question/QuestionView'
 import { hasSim } from '../question/Visual'
 import { scenePlays } from '../question/Scene'
 import { useDragSensors } from '../question/DragAnswers'
-import { GradeIcon } from '../grades'
+import { sfx } from '../sound'
 
 type Phase = 'welcome' | 'resume' | 'practice' | 'test' | 'result'
 type Tx = typeof T.en
@@ -64,19 +64,38 @@ export default function StudentApp({ lang }: { lang: Lang }) {
           )}
           {phase === 'result' && rec && (
             <motion.div key="r" {...fade}>
+              {/* Students never see the result: the team contacts them with it. */}
               <Card className="py-10 text-center">
-                {/* The grade's icon from the iSchool roadmap. Only the icon: no track name or topics for students (PRD 6.9). */}
-                <motion.div initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} className="mx-auto w-fit">
-                  <GradeIcon g={rec.placement!.grade} size={104} />
-                </motion.div>
-                <p className="m-0 mt-3 text-2xl font-bold text-orange-deep">{t.readyFor}</p>
-                <h1 className="m-0 text-4xl text-deep sm:text-5xl">{t.gradeLevel(rec.placement!.grade, LEVEL[rec.tier!.tier])}</h1>
+                <Liftoff />
+                <h1 className="m-0 mt-4 text-4xl text-deep sm:text-5xl">{t.congrats}</h1>
                 <p className="mx-auto mb-0 mt-2 max-w-sm text-lg text-soft">{t.contact}</p>
               </Card>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
+    </div>
+  )
+}
+
+/** The progress-bar rocket takes off once the test is done: a ring, a short trail, then a gentle float. Still for reduced motion. */
+function Liftoff() {
+  const still = useReducedMotion()
+  useEffect(() => sfx.liftoff(), [])
+  const ease = [0.22, 1, 0.36, 1] as const
+  return (
+    <div className="relative mx-auto grid h-36 w-36 place-items-center" aria-hidden>
+      {!still && <motion.span className="absolute inset-4 rounded-full border-4 border-bright" initial={{ scale: 0.6, opacity: 0.8 }} animate={{ scale: 1.5, opacity: 0 }} transition={{ delay: 0.7, duration: 1.1, ease: 'easeOut' }} />}
+      <motion.div initial={still ? false : { y: 90, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.9, ease }}>
+        <motion.div animate={still ? undefined : { y: [0, -6, 0] }} transition={{ delay: 1, duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+          className="relative grid h-24 w-24 place-items-center rounded-full bg-blue text-white shadow-[var(--shadow-card)]">
+          <Rocket size={48} strokeWidth={2} className="-rotate-45" />
+        </motion.div>
+        {!still && [0, 1, 2].map(i => (
+          <motion.i key={i} className="absolute left-1/2 top-full -ml-1.5 block h-3 w-3 rounded-full bg-orange"
+            initial={{ y: 0, opacity: 0 }} animate={{ y: [0, 14 + i * 10], opacity: [0, 0.9, 0] }} transition={{ delay: 0.2 + i * 0.12, duration: 0.8, ease: 'easeOut' }} />
+        ))}
+      </motion.div>
     </div>
   )
 }
@@ -131,10 +150,10 @@ function PracticeStep({ t, band, onDone }: { t: Tx; band: Band; onDone: (p: Prac
       <h2 className="m-0 text-2xl text-ink">{q}</h2>
       <p className="mb-4 mt-1 text-sm text-soft">{t.practiceNote}</p>
       {band === 'kids'
-        ? <AppleDrag names={opts} onAnswer={(i, tapped) => setRes({ i, tapped })} />
+        ? <AppleDrag names={opts} onAnswer={(i, tapped) => { sfx.tap(); setRes({ i, tapped }) }} />
         : <div className="grid gap-2.5 sm:grid-cols-3">
             {stableShuffle(opts.map((_, i) => i), q).map(i => (
-              <button key={i} onClick={() => setRes({ i, tapped: true })} aria-pressed={res?.i === i}
+              <button key={i} onClick={() => { sfx.tap(); setRes({ i, tapped: true }) }} aria-pressed={res?.i === i}
                 className={clsx('rounded-2xl border-2 px-4 py-3 text-lg font-bold', res?.i === i ? 'border-blue bg-sky' : 'border-line bg-white hover:border-bright')}>{opts[i]}</button>
             ))}
           </div>}
@@ -193,7 +212,7 @@ function TestRun({ rec, lang, band, onAnswer }: { rec: TestRecord; lang: Lang; b
   // Everything below belongs to one question, keyed by its ID, so nothing leaks into the next one.
   const [ans, setAns] = useState<{ id: string; v: AnswerValue | null }>({ id: '', v: null })
   const value = q && ans.id === q.id ? ans.v : null
-  const setValue = (v: AnswerValue | null) => setAns({ id: q.id, v })
+  const setValue = (v: AnswerValue | null) => { if (v != null && q.t !== 'Type answer') sfx.tap(); setAns({ id: q.id, v }) }
   // Stage questions: Next locks the answer, the stage plays it, then the test moves on by itself.
   const [lockedId, setLockedId] = useState('')
   const [playedId, setPlayedId] = useState('')
@@ -205,7 +224,7 @@ function TestRun({ rec, lang, band, onAnswer }: { rec: TestRecord; lang: Lang; b
   // After each answer the rocket moves along the bar and a kind line pops up. Never tied to right or wrong.
   const done = rec.answers.length
   const [cheer, setCheer] = useState(0)
-  useEffect(() => { if (!done) return; setCheer(done); const id = setTimeout(() => setCheer(0), 1800); return () => clearTimeout(id) }, [done])
+  useEffect(() => { if (!done) return; sfx.whoosh(); setCheer(done); const id = setTimeout(() => setCheer(0), 1800); return () => clearTimeout(id) }, [done])
   const still = useReducedMotion()
   if (!q) return null
   const n = rec.answers.length

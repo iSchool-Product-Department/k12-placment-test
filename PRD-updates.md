@@ -51,9 +51,10 @@ Everything up to 19 November 2026 is in the PRD.
   - Ages 16 to 18 are unchanged (final check at the top level).
 - Final check: the upper grade now needs 2 of 4 right (was 3 of 4). Simulated: students whose real grade is the upper grade of a pair (4, 6, 8...) placed right about 6 in 10 times instead of 4 in 10; lower-grade students (3, 5, 7...) about 6 in 10 instead of 7.5 in 10, some placed one grade up. Overall 68% right instead of 65%: fewer placed too low, a few more placed too high. Change the sheet's Settings tab to match.
 - Tiers are now Levels: Explorers is Level 1, Creators Level 2, Innovators Level 3. Same cut-offs (45 and 75). The group name is "Grade 4, Level 2". The old pairs of grades (Levels 1 to 6) show as banks L1 to L6, like the question IDs.
-- The student's last screen: "You're ready for" / "Grade 3, Level 2!" (Arabic: "أنت جاهز لـ" / "الصف 3، المستوى 2!"). The level number is now shown to students; the score still is not.
+- Students never see their result. The last screen says only "Congratulations!" and "Our team will contact you soon." (Arabic: "مبروك!" / "سيتواصل معك فريقنا قريبًا."). The progress-bar rocket takes off above it (a ring and a short trail, then a gentle float; still for reduced motion). The logo stays still (brand rule). The grade icon is no longer shown, since it would give the grade away.
 
 ## 7 Admin (5 December 2026)
+- Clicking a student in the admin opens a simple reason (the admin is used by operations and sales): "Age 9, started at Grade 4", an arrow up, down or level, "Placed in Grade 5", a 3-bar level meter ("Level 3 · Strong"), and one sentence such as "Got most of the Grade 4 questions right, so we moved them up to Grade 5. Level 3: strong, ready for extra challenges." Short or odd tests add "Worth a quick check in the first session." The CSV has the sentence as a "Reason" column.
 - The admin is one simple list: Student, Grade, Level, Overall score (strength %). Search and CSV export stay. The Groups view, filters and the per-test page (journey, answers, flags) are gone.
 - The deployed admin and content need one team login: a username and password set in Vercel as ADMIN_USER and ADMIN_PASSWORD, checked on the server by api/tests.js. Kept until the browser tab closes. This replaces the open demo admin.
 
@@ -63,3 +64,6 @@ Everything up to 19 November 2026 is in the PRD.
 - A build without the Supabase values fails, so a live site can never keep results only in students' browsers.
 - The admin shows the student ID and phone under each name, and the CSV has both. They will come from the student's iSchool record; for now each test gets a mock ID and phone.
 
+## 6 Student experience: sound (5 December 2026)
+- Soft sound effects, made in code (no audio files): a tap when picking or dropping an answer (not while typing), a quick three-note climb ("ta-ta-ting") when the rocket moves after Next, three rising notes when the rocket takes off on the last screen, and small step and bump sounds while a robot, bee, game or scene plays an answer. The same sounds play whatever the answer, so they never hint at right or wrong.
+- A speaker button in the student top bar turns sound effects off; the choice is remembered on that device. It does not affect Listen (read-aloud).

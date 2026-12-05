@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Download, RotateCcw, Search } from 'lucide-react'
+import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronDown, Download, RotateCcw, Search } from 'lucide-react'
 import clsx from 'clsx'
 import type { TestRecord, Tier } from '../engine/types'
-import { LEVEL } from '../engine/engine'
+import { LEVEL, startGrade } from '../engine/engine'
 import { store, useTests } from '../store'
 import { cloudOn } from '../cloud'
 import { TIER_STYLE } from './labels'
@@ -37,6 +37,41 @@ export function Login({ done }: { done: () => void }) {
   )
 }
 
+/** The reason in one plain sentence, for operations and sales. */
+const MEANS: Record<Tier, string> = { Explorers: 'needs more support', Creators: 'on track', Innovators: 'strong, ready for extra challenges' }
+export function why(t: TestRecord) {
+  const g0 = startGrade(t.age), g = t.placement!.grade, tr = t.tier!
+  const placed = tr.reasons.includes('forcedExplorers') ? `Found the warm-up puzzles hard, so we placed them in Grade ${g} to build their basics.`
+    : g > g0 ? `Got most of the Grade ${g0} questions right, so we moved them up to Grade ${g}.`
+    : g < g0 ? `Found some Grade ${g0} questions hard, so we placed them in Grade ${g}.`
+    : `Their answers fit Grade ${g} best.`
+  return `${placed} Level ${LEVEL[tr.tier]}: ${MEANS[tr.tier]}.`
+}
+/** A short test or odd answers: worth confirming with the teacher. */
+const checkIt = (t: TestRecord) => t.flags.includes('odd') || t.flags.includes('fast') || (t.tier!.confidence === 'Low' && !t.tier!.reasons.includes('forcedExplorers'))
+
+/** Started at the age's grade, an arrow, the placed grade, then the level meter and the reason. */
+function Reason({ t }: { t: TestRecord }) {
+  const g0 = startGrade(t.age), g = t.placement!.grade, tier = t.tier!.tier, s = TIER_STYLE[tier]
+  const Arrow = g > g0 ? ArrowUpRight : g < g0 ? ArrowDownRight : ArrowRight
+  const pill = 'rounded-2xl border border-line bg-white px-3 py-1.5 text-center'
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className={pill}><div className="text-[11px] font-bold text-soft">Age {t.age}, started at</div><div className="font-extrabold text-ink">Grade {g0}</div></div>
+        <Arrow size={22} className={g > g0 ? 'text-blue' : g < g0 ? 'text-orange' : 'text-soft'} aria-hidden />
+        <div className={clsx(pill, 'border-blue')}><div className="text-[11px] font-bold text-soft">Placed in</div><div className="font-extrabold text-deep">Grade {g}</div></div>
+        <div className="ms-2 flex items-center gap-2" aria-label={`Level ${LEVEL[tier]} of 3`}>
+          <div className="flex gap-1">{[1, 2, 3].map(i => <i key={i} className="h-5 w-2.5 rounded-full" style={{ background: i <= LEVEL[tier] ? s.dot : '#E6EDF1' }} />)}</div>
+          <span className={clsx('text-sm font-extrabold', s.fg)}>Level {LEVEL[tier]} · {MEANS[tier].split(',')[0].replace(/^./, c => c.toUpperCase())}</span>
+        </div>
+      </div>
+      <p className="m-0 text-sm text-ink">{why(t)}</p>
+      {checkIt(t) && <p className="m-0 w-fit rounded-lg bg-warm px-2.5 py-1 text-xs font-bold text-orange-deep">Worth a quick check in the first session.</p>}
+    </div>
+  )
+}
+
 const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
 function downloadCsv(name: string, rows: unknown[][]) {
   const blob = new Blob(['﻿' + rows.map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' })
@@ -44,8 +79,8 @@ function downloadCsv(name: string, rows: unknown[][]) {
   a.click(); URL.revokeObjectURL(a.href)
 }
 const testsCsv = (list: TestRecord[]) => downloadCsv('placement-tests.csv', [
-  ['Name', 'Student ID', 'Phone', 'Age', 'Grade', 'Level', 'Overall score', 'Date'],
-  ...list.map(t => [t.name, t.code || '', t.phone || '', t.age, t.placement!.grade, LEVEL[t.tier!.tier], `${t.tier!.strength}%`, new Date(t.createdAt).toISOString().slice(0, 10)]),
+  ['Name', 'Student ID', 'Phone', 'Age', 'Grade', 'Level', 'Overall score', 'Date', 'Reason'],
+  ...list.map(t => [t.name, t.code || '', t.phone || '', t.age, t.placement!.grade, LEVEL[t.tier!.tier], `${t.tier!.strength}%`, new Date(t.createdAt).toISOString().slice(0, 10), why(t)]),
 ])
 
 /** PRD 7.1: finished tests only. One row per student: grade, level, overall score. */
@@ -53,6 +88,7 @@ function Tests() {
   const all = useTests()
   const tests = useMemo(() => all.filter(t => t.status === 'done'), [all])
   const [q, setQ] = useState('')
+  const [open, setOpen] = useState<string | null>(null)
   const needle = q.trim().toLowerCase().replace(/\s/g, '')
   const list = tests.filter(t => !needle || `${t.name} ${t.code} ${t.phone}`.toLowerCase().replace(/\s/g, '').includes(needle))
   const th = 'border-b border-line px-3 py-2 text-start font-bold'
@@ -71,14 +107,19 @@ function Tests() {
           <table className="w-full border-collapse text-sm">
             <thead><tr className="text-xs text-soft"><th className={th}>Student</th><th className={th}>Grade</th><th className={th}>Level</th><th className={clsx(th, 'text-end')}>Overall score</th></tr></thead>
             <tbody>
-              {list.map(t => (
-                <tr key={t.id}>
-                  <td className="border-b border-line px-3 py-2"><b>{t.name}</b><span className="block text-xs text-soft" dir="ltr">{[t.code, t.phone].filter(Boolean).join(' · ')}</span></td>
+              {list.map(t => [
+                <tr key={t.id} onClick={() => setOpen(open === t.id ? null : t.id)} className="cursor-pointer hover:bg-mist" aria-expanded={open === t.id}>
+                  <td className="border-b border-line px-3 py-2"><span className="flex items-start gap-2"><ChevronDown size={16} className={clsx('mt-0.5 shrink-0 text-soft transition-transform', open === t.id && 'rotate-180')} /><span><b>{t.name}</b><span className="block text-xs text-soft" dir="ltr">{[t.code, t.phone].filter(Boolean).join(' · ')}</span></span></span></td>
                   <td className="border-b border-line px-3 font-bold">Grade {t.placement!.grade}</td>
                   <td className="border-b border-line px-3"><TierBadge tier={t.tier!.tier} /></td>
                   <td className="border-b border-line px-3 text-end font-bold">{t.tier!.strength}%</td>
-                </tr>
-              ))}
+                </tr>,
+                open === t.id && (
+                  <tr key={t.id + '-why'}><td colSpan={4} className="border-b border-line bg-mist px-4 py-3 ps-10">
+                    <Reason t={t} />
+                  </td></tr>
+                ),
+              ])}
             </tbody>
           </table>
           {!list.length && <p className="p-6 text-center text-soft">No tests match.</p>}

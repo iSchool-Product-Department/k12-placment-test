@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Lang } from '../i18n'
 import { ICONS } from './icons'
 import { SPR } from './Visual'
+import { sfx } from '../sound'
 
 /* A tiny game screen for game-making questions (ages 6 to 9): a cat, the ground, and maybe a coin, a wall, a score.
    Before Next it shows a still picture of the idea (the cat mid-jump, the coin to collect).
@@ -94,7 +95,7 @@ export function GameScene({ g, lang, choice, play, onDone }: { g: GameDef; lang:
     let k = 0, id = 0
     setS(start)
     const tick = () => {
-      if (fast) { setS(fs[fs.length - 1] || start); k = fs.length } else setS(fs[k++] || start)
+      if (fast) { setS(fs[fs.length - 1] || start); k = fs.length } else { sfx.step(); setS(fs[k++] || start) }
       id = window.setTimeout(k < fs.length ? tick : () => done.current?.(), fast ? 0 : gap)
     }
     id = window.setTimeout(tick, fast ? 0 : 400)

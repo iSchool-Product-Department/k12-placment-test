@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
-import { Activity, BookOpen, Eye, EyeOff, FlaskConical, GitBranch, Layers, Play, Search, Settings2 } from 'lucide-react'
+import { Activity, BookOpen, Bot, Eye, EyeOff, FlaskConical, GitBranch, Layers, Play, RotateCcw, Search, Settings2 } from 'lucide-react'
 import clsx from 'clsx'
 import { DEFAULT_CONFIG, LEVEL, POINTS, simulate } from '../engine/engine'
 import type { AnswerValue, Config, Question, Tier } from '../engine/types'
@@ -10,25 +10,65 @@ import { store, useConfig, useTests } from '../store'
 import { cloudOn } from '../cloud'
 import { MIN_ANSWERS, questionHealth } from './health'
 import { QuestionView, KeyLine } from '../question/QuestionView'
+import { SIM_IDS } from '../question/Visual'
+import { SCENE_IDS } from '../question/Scene'
 import { Panel, Seg, TierBadge } from '../admin/AdminApp'
 import { TIER_STYLE } from '../admin/labels'
 
-type Tab = 'bank' | 'health' | 'settings' | 'flow' | 'tiers' | 'sim'
+type Tab = 'bank' | 'health' | 'stages' | 'settings' | 'flow' | 'tiers' | 'sim'
 export default function ContentApp({ route, go }: { route: string[]; go: (h: string) => void }) {
   const tab = (route[1] as Tab) || 'bank'
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div><p className="m-0 text-sm font-extrabold text-orange-deep">Content</p><h1 className="m-0 text-3xl text-deep">Questions and rules</h1></div>
-        <Seg value={tab} set={t => go(`content/${t}`)} items={[['bank', <><BookOpen size={15} /> Question bank</>], ['health', <><Activity size={15} /> Question health</>], ['settings', <><Settings2 size={15} /> Settings</>], ['flow', <><GitBranch size={15} /> Flowchart</>], ['tiers', <><Layers size={15} /> Levels</>], ['sim', <><FlaskConical size={15} /> Simulator</>]]} />
+        <Seg value={tab} set={t => go(`content/${t}`)} items={[['bank', <><BookOpen size={15} /> Question bank</>], ['health', <><Activity size={15} /> Question health</>], ['stages', <><Bot size={15} /> Stages</>], ['settings', <><Settings2 size={15} /> Settings</>], ['flow', <><GitBranch size={15} /> Flowchart</>], ['tiers', <><Layers size={15} /> Levels</>], ['sim', <><FlaskConical size={15} /> Simulator</>]]} />
       </div>
       {tab === 'bank' && <Bank pick={route[2]} />}
       {tab === 'health' && <Health go={go} />}
+      {tab === 'stages' && <Stages />}
       {tab === 'settings' && <Settings />}
       {tab === 'flow' && <Flowchart />}
       {tab === 'tiers' && <Tiers />}
       {tab === 'sim' && <Sim />}
     </div>
+  )
+}
+
+/* ---------------------------------------------------------------- stages: every robot, bee, game and picture stage on its own */
+function Stages() {
+  const [kind, setKind] = useState<'sim' | 'scene'>('sim')
+  const ids = kind === 'sim' ? SIM_IDS : SCENE_IDS
+  const qs = BANK.filter(q => ids.includes(q.id))
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="m-0 text-sm text-soft">Pick an answer, then press Play to watch the stage act it out, as in the test after Next. Play again as often as you like.</p>
+        <Seg small value={kind} set={setKind} items={[['sim', `Robot and bee (${SIM_IDS.length})`], ['scene', `Games and pictures (${SCENE_IDS.length})`]]} />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">{qs.map(q => <StageCard key={q.id} q={q} />)}</div>
+    </div>
+  )
+}
+function StageCard({ q }: { q: Question }) {
+  const [v, setV] = useState<AnswerValue | null>(null)
+  const [run, setRun] = useState(0)
+  const [lang, setLang] = useState<'en' | 'ar'>('en')
+  const playing = run > 0
+  return (
+    <section className="rounded-3xl border border-line bg-white p-4 shadow-[var(--shadow-card)]">
+      <div className="mb-2 flex items-center gap-2">
+        <b className="text-sm text-deep">{q.id}</b><span className="text-xs text-soft">{q.t}</span>
+        <span className="ms-auto"><Seg small value={lang} set={setLang} items={[['en', 'EN'], ['ar', 'عربي']]} /></span>
+      </div>
+      <div dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+        <QuestionView key={`${run}-${lang}`} q={q} lang={lang} band="kids" value={v} onChange={setV} showListen={false} locked={playing} onPlayed={() => setRun(0)} />
+      </div>
+      <div className="mt-3 flex gap-2">
+        <button disabled={v == null || playing} onClick={() => setRun(r => r + 1)} className="flex items-center gap-1.5 rounded-full bg-orange px-4 py-2 font-extrabold text-white disabled:opacity-40"><Play size={15} /> {playing ? 'Playing...' : 'Play'}</button>
+        <button onClick={() => { setV(null); setRun(0) }} className="flex items-center gap-1.5 rounded-full border-2 border-line px-3 py-2 text-sm font-bold hover:border-blue"><RotateCcw size={14} /> Reset</button>
+      </div>
+    </section>
   )
 }
 
