@@ -1,5 +1,3 @@
-import type { Tier } from './engine/types'
-
 export type Lang = 'en' | 'ar'
 export type Band = 'kids' | 'teen' | 'pro'
 export const bandOf = (age: number | null): Band => (!age || age <= 9 ? 'kids' : age <= 13 ? 'teen' : 'pro')
@@ -18,9 +16,8 @@ const en = {
   tapHint: 'Tap a card, then tap where it goes.',
   questionOf: (n: number, total: number) => `Question ${n} of about ${total}`,
   cheers: ['Nice work', 'Keep going', 'Good thinking', 'You’ve got this', 'Great focus', 'Well done'],
-  // The tier as a name only, never as a rank (no other tier names, no order, no score).
-  youAre: { Explorers: 'You’re an Explorer', Creators: 'You’re a Creator', Innovators: 'You’re an Innovator' } as Record<Tier, string>,
-  inGrade: (g: number) => `in Grade ${g}!`, contact: 'Our team will contact you soon.', newStudent: 'New student',
+  // Grade and level only (Level 1 to 3 inside the grade). Never the score or right and wrong.
+  readyFor: 'You’re ready for', gradeLevel: (g: number, l: number) => `Grade ${g}, Level ${l}!`, contact: 'Our team will contact you soon.', newStudent: 'New student',
   welcomeBack: (name: string) => `Welcome back, ${name}`, resumeNote: 'Pick up where you stopped.', resume: 'Continue',
   pq: {
     kids: ['Put the apple in the basket.', ['Apple', 'Ball', 'Star']],
@@ -42,8 +39,7 @@ const ar: typeof en = {
   tapHint: 'اضغط على بطاقة، ثم اضغط على مكانها.',
   questionOf: (n: number, total: number) => `السؤال ${n} من حوالي ${total}`,
   cheers: ['عمل رائع', 'واصل', 'تفكير جميل', 'أنت قادر', 'تركيز رائع', 'أحسنت'],
-  youAre: { Explorers: 'أنت من المستكشفين', Creators: 'أنت من المبدعين', Innovators: 'أنت من المبتكرين' },
-  inGrade: (g: number) => `في الصف ${g}!`, contact: 'سيتواصل معك فريقنا قريبًا.', newStudent: 'طالب جديد',
+  readyFor: 'أنت جاهز لـ', gradeLevel: (g: number, l: number) => `الصف ${g}، المستوى ${l}!`, contact: 'سيتواصل معك فريقنا قريبًا.', newStudent: 'طالب جديد',
   welcomeBack: (name: string) => `أهلًا بعودتك يا ${name}`, resumeNote: 'أكمل من حيث توقفت.', resume: 'أكمل',
   pq: {
     kids: ['ضع التفاحة في السلة.', ['تفاحة', 'كرة', 'نجمة']],

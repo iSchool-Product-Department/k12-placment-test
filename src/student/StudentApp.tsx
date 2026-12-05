@@ -3,11 +3,11 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { DndContext, useDraggable, useDroppable, type DragEndEvent } from '@dnd-kit/core'
 import { Apple, ArrowRight, Minus, Plus, Rocket, ShoppingBasket, Star, Volleyball } from 'lucide-react'
 import clsx from 'clsx'
-import { aboutTotal, answer, currentQuestion, newTest } from '../engine/engine'
+import { DEFAULT_CONFIG, LEVEL, aboutTotal, answer, currentQuestion, newTest } from '../engine/engine'
 import type { AnswerValue, Practice, TestRecord } from '../engine/types'
 import { BANK, BY_ID } from '../data/ladder'
 import { T, bandOf, type Band, type Lang } from '../i18n'
-import { store, useConfig } from '../store'
+import { store } from '../store'
 import { QuestionView, roomy, stableShuffle } from '../question/QuestionView'
 import { hasSim } from '../question/Visual'
 import { scenePlays } from '../question/Scene'
@@ -21,7 +21,6 @@ const SLOW_SEC = 20
 
 export default function StudentApp({ lang }: { lang: Lang }) {
   const t = T[lang]
-  const cfg = useConfig()
   const open = useMemo(() => store.resumable(), [])
   const [rec, setRec] = useState<TestRecord | null>(open ?? null)
   const [phase, setPhase] = useState<Phase>(open ? 'resume' : 'welcome')
@@ -58,7 +57,7 @@ export default function StudentApp({ lang }: { lang: Lang }) {
           {phase === 'test' && rec && (
             <motion.div key="t" {...fade}>
               <TestRun rec={rec} lang={lang} band={band} onAnswer={(v, sec) => {
-                const r = answer(rec, v, sec, BANK, cfg); store.save(r); setRec(r)
+                const r = answer(rec, v, sec, BANK, DEFAULT_CONFIG); store.save(r); setRec(r)
                 if (r.status === 'done') setPhase('result')
               }} />
             </motion.div>
@@ -70,12 +69,10 @@ export default function StudentApp({ lang }: { lang: Lang }) {
                 <motion.div initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} className="mx-auto w-fit">
                   <GradeIcon g={rec.placement!.grade} size={104} />
                 </motion.div>
-                <p className="m-0 mt-3 text-2xl font-bold text-orange-deep">{t.youAre[rec.tier!.tier]}</p>
-                <h1 className="m-0 text-4xl text-deep sm:text-5xl">{t.inGrade(rec.placement!.grade)}</h1>
+                <p className="m-0 mt-3 text-2xl font-bold text-orange-deep">{t.readyFor}</p>
+                <h1 className="m-0 text-4xl text-deep sm:text-5xl">{t.gradeLevel(rec.placement!.grade, LEVEL[rec.tier!.tier])}</h1>
                 <p className="mx-auto mb-0 mt-2 max-w-sm text-lg text-soft">{t.contact}</p>
               </Card>
-              {/* Demo only: the next person on this device. A finished test is never retaken (PRD 3.2). */}
-              <button onClick={fresh} className="mx-auto mt-4 block text-sm font-bold text-soft hover:text-deep">{t.newStudent}</button>
             </motion.div>
           )}
         </AnimatePresence>

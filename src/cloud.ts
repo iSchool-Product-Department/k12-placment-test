@@ -1,13 +1,13 @@
 /// <reference types="vite/client" />
 import type { TestRecord } from './engine/types'
 
-/** Supabase over plain REST. Off when the two env values are missing, then the app stays a local demo. */
+/** Supabase over plain REST. Off only in local development without the two env values: then tests stay in this browser. */
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 export const cloudOn = !!(URL_ && KEY)
 
 declare const __ADMIN_KEY__: string | null
-/** A build reads results through /api/tests (open for the demo). The service key stays on the server and the local dev server. */
+/** A build reads results through /api/tests with the team login. The service key stays on the server and the local dev server. */
 export const adminKey = __ADMIN_KEY__
 export const studentOnly = import.meta.env.PROD
 
@@ -19,12 +19,21 @@ export async function saveTest(rec: TestRecord) {
   if (!r.ok) throw new Error(`save ${r.status} ${await r.text()}`)
 }
 
-/** All finished tests. Local dev reads Supabase with the service key; a build asks /api/tests. */
-export async function fetchTests(): Promise<TestRecord[]> {
+export interface Login { username: string; password: string }
+const LOGIN = 'ischool.placement.admin'
+/** Kept until the browser tab closes. */
+const savedLogin = (): Login | null => { try { return JSON.parse(sessionStorage.getItem(LOGIN) || 'null') } catch { return null } }
+export const needsLogin = () => studentOnly && !savedLogin()
+
+/** All finished tests. Local dev reads Supabase with the service key; a build asks /api/tests with the team login. */
+export async function fetchTests(login = savedLogin()): Promise<TestRecord[]> {
   if (studentOnly) {
-    const r = await fetch('/api/tests')
+    if (!login) throw new Error('login')
+    const r = await fetch('/api/tests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(login) })
     const body = await r.json().catch(() => ({ error: `Could not load tests (${r.status}).` }))
+    if (r.status === 401) { try { sessionStorage.removeItem(LOGIN) } catch { /* */ } throw new Error('login') }
     if (!r.ok) throw new Error(body.error)
+    try { sessionStorage.setItem(LOGIN, JSON.stringify(login)) } catch { /* private mode */ }
     return body
   }
   if (!adminKey) throw new Error('Add SUPABASE_SERVICE_KEY to .env.local, then restart npm run dev.')

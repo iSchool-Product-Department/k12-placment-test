@@ -5,13 +5,15 @@ import type {
 
 /** Starting values from the Adaptive Rules tab. Change them in the Content view. */
 export const DEFAULT_CONFIG: Config = {
-  warmPass: 2, knowUp: 3, knowLow: 1, gradeUpper: 3, coreAt: 45, advAt: 75, fastSec: 3, fastCount: 4,
+  warmPass: 2, knowUp: 3, knowLow: 1, gradeUpper: 2, coreAt: 45, advAt: 75, fastSec: 3, fastCount: 4,
 }
 
 export const POINTS: Record<Diff | 'Grade task', number> = { Starter: 1, Easy: 1, Medium: 2, Hard: 3, 'Grade task': 3 }
 /** PRD 5.5: a grade task is worth 3 whatever its difficulty. */
 export const pointsOf = (q: Question) => POINTS[q.pool === 'Grade task' ? 'Grade task' : q.d]
-export const groupName = (rec: TestRecord) => (rec.tier && rec.placement ? `${rec.tier.tier} G${rec.placement.grade}` : '')
+/** What students and the team see: Explorers, Creators, Innovators are Level 1, 2, 3 inside a grade. Stored data keeps the names. */
+export const LEVEL: Record<Tier, number> = { Explorers: 1, Creators: 2, Innovators: 3 }
+export const groupName = (rec: TestRecord) => (rec.tier && rec.placement ? `Grade ${rec.placement.grade}, Level ${LEVEL[rec.tier.tier]}` : '')
 
 /** PRD 6.8: an unfinished test can be continued for 24 hours, then it expires. */
 export const RESUME_MS = 24 * 3600e3
@@ -46,6 +48,13 @@ const slotsFor = (n: StepName) => STEP_SLOTS[n === 'warmupDown' ? 'warmup' : n =
 
 export const startLevel = (age: number) => (age <= 7 ? 1 : age <= 9 ? 2 : age <= 11 ? 3 : age <= 13 ? 4 : age <= 15 ? 5 : 6)
 export const gradeOf = (lv: number, which: 'lower' | 'upper') => 2 * lv - (which === 'lower' ? 1 : 0)
+/** The grade the age points to (8 is Grade 3). The test places at most one grade above or below it. */
+export const startGrade = (age: number) => Math.min(12, Math.max(1, age - 5))
+/** Lowest and highest grade a step can still lead to. */
+const SPAN: Record<StepName, (lv: number) => [number, number]> = {
+  warmup: lv => [2 * lv - 3, 2 * lv + 2], warmupDown: lv => [2 * lv - 1, 2 * lv], grade: lv => [2 * lv - 1, 2 * lv],
+  know: lv => [2 * lv - 1, lv < 6 ? 2 * lv + 2 : 2 * lv], knowUp: lv => [2 * lv - 2, 2 * lv],
+}
 
 export type Rng = () => number
 export const seeded = (seed: number): Rng => () => {
@@ -72,8 +81,14 @@ function buildStep(rec: TestRecord, name: StepName, lv: number, bank: Question[]
   return { name, lv, draws, i: 0, right: 0 }
 }
 
+/** shortcut: mock student ID and phone until the test gets them from the student's iSchool record; replace when that link exists. */
+const mockRecord = () => {
+  const n = () => String(Math.floor(Math.random() * 10000)).padStart(4, '0')
+  return { code: `STA-ISCHOOL-S-${n()}`, phone: `+20 10 ${n()} ${n()}` }
+}
+
 export function newTest(student: Student, bank: Question[], rng: Rng = Math.random, id?: string): TestRecord {
-  student = { code: `STA-ISCHOOL-S-${100 + Math.floor(rng() * 900)}`, ...student }
+  student = { ...mockRecord(), ...student }
   const start = startLevel(student.age)
   const rec: TestRecord = {
     ...student, id: id ?? Math.random().toString(36).slice(2, 10), createdAt: Date.now(), start,
@@ -141,8 +156,10 @@ export function check(q: Question, ans: AnswerValue | null | undefined): boolean
 }
 
 // ---------------------------------------------------------------- the adaptive rules
+const capGrade = (rec: TestRecord, g: number) => { const s = startGrade(rec.age); return Math.min(s + 1, Math.max(s - 1, 1, g)) }
+const atGrade = (g: number): Placement => ({ lv: Math.ceil(g / 2), which: g % 2 ? 'lower' : 'upper', grade: g })
 function place(rec: TestRecord, lv: number, which: 'lower' | 'upper'): Placement {
-  return { lv, which, grade: gradeOf(lv, which) }
+  return atGrade(capGrade(rec, gradeOf(lv, which)))
 }
 
 function evalStep(rec: TestRecord, cfg: Config, bank: Question[], rng: Rng) {
@@ -179,6 +196,15 @@ function evalStep(rec: TestRecord, cfg: Config, bank: Question[], rng: Rng) {
       placement = place(rec, lv, c >= cfg.gradeUpper ? 'upper' : 'lower')
   }
   rec.steps.push({ name: st.name, lv, right: c, total: st.draws.filter(d => d.slot.pool !== 'Starter').length, outcome })
+  if (next) {
+    // One grade up or down at most: skip a step whose every result lands on the same grade.
+    const [lo, hi] = SPAN[next[0]](next[1]).map(g => capGrade(rec, g))
+    if (lo === hi) {
+      placement = atGrade(lo)
+      if (next[0] === 'warmupDown') rec.flags.push('failL1') // the warm-up was failed: one grade down, Explorers
+      next = null
+    }
+  }
   if (next) rec.step = buildStep(rec, next[0], next[1], bank, rng)
   else finish(rec, placement!, cfg, bank)
 }

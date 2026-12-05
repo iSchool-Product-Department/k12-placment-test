@@ -2,7 +2,8 @@ import { Component, useEffect, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { GraduationCap, LayoutDashboard, Library } from 'lucide-react'
 import StudentApp from './student/StudentApp'
-import AdminApp from './admin/AdminApp'
+import AdminApp, { Login } from './admin/AdminApp'
+import { needsLogin } from './cloud'
 import ContentApp from './content/ContentApp'
 import type { Lang } from './i18n'
 
@@ -32,8 +33,9 @@ export default function App() {
   const [lang, setLang] = useState<Lang>('en')
   useEffect(() => { const f = () => { setRoute(read()); window.scrollTo(0, 0) }; addEventListener('popstate', f); return () => removeEventListener('popstate', f) }, [])
   const go = (h: string) => { history.pushState(null, '', h === 'student' ? '/' : '/' + h); setRoute(read()); window.scrollTo(0, 0) }
-  // Demo: admin and content are open (no password). Students only see the test at /, with no tabs.
+  // Students only see the test at /, with no tabs. On the deployed site, admin and content need the team login.
   const view = ['admin', 'content'].includes(route[0]) ? route[0] : 'student'
+  const [signedIn, setSignedIn] = useState(() => !needsLogin())
   const studentRtl = view === 'student' && lang === 'ar'
   useEffect(() => { document.documentElement.lang = studentRtl ? 'ar' : 'en'; document.documentElement.dir = studentRtl ? 'rtl' : 'ltr' }, [studentRtl])
   const tabs: [string, string, React.ReactNode][] = [['student', 'Student', <GraduationCap size={16} />], ['admin', 'Admin', <LayoutDashboard size={16} />], ['content', 'Content', <Library size={16} />]]
@@ -43,7 +45,7 @@ export default function App() {
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4" dir="ltr">
           <img src="/ischool-logo-white.png" alt="iSchool" className="h-7 w-auto sm:h-8" />
           <span className="hidden font-[var(--font-head)] text-lg font-bold sm:inline">Placement Test</span>
-          {view !== 'student' && <nav className="ms-auto flex rounded-full bg-deep/50 p-1">
+          {view !== 'student' && signedIn && <nav className="ms-auto flex rounded-full bg-deep/50 p-1">
             {tabs.map(([k, l, i]) => (
               <button key={k} onClick={() => go(k)} aria-pressed={view === k} className={clsx('flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-extrabold', view === k ? 'bg-white text-deep' : 'text-white/90 hover:text-white')}>{i}<span className="hidden sm:inline">{l}</span></button>
             ))}
@@ -57,8 +59,9 @@ export default function App() {
       </header>
       <main><Safe key={route.join('-')}>
         {view === 'student' && <StudentApp key={lang} lang={lang} />}
-        {view === 'admin' && <AdminApp route={route} go={go} />}
-        {view === 'content' && <ContentApp route={route} go={go} />}
+        {view !== 'student' && !signedIn && <Login done={() => setSignedIn(true)} />}
+        {view === 'admin' && signedIn && <AdminApp />}
+        {view === 'content' && signedIn && <ContentApp route={route} go={go} />}
       </Safe></main>
     </div>
   )
