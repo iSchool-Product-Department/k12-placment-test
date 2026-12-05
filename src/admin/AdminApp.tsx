@@ -38,14 +38,13 @@ export function Login({ done }: { done: () => void }) {
 }
 
 /** The reason in one plain sentence, for operations and sales. */
-const MEANS: Record<Tier, string> = { Explorers: 'needs more support', Creators: 'on track', Innovators: 'strong, ready for extra challenges' }
 export function why(t: TestRecord) {
   const g0 = startGrade(t.age), g = t.placement!.grade, tr = t.tier!
-  const placed = tr.reasons.includes('forcedExplorers') ? `Found the warm-up puzzles hard, so we placed them in Grade ${g} to build their basics.`
+  const placed = tr.reasons.includes('forcedExplorers') ? `Found the first questions hard, so we placed them in Grade ${g} to build their basics.`
     : g > g0 ? `Got most of the Grade ${g0} questions right, so we moved them up to Grade ${g}.`
     : g < g0 ? `Found some Grade ${g0} questions hard, so we placed them in Grade ${g}.`
     : `Their answers fit Grade ${g} best.`
-  return `${placed} Level ${LEVEL[tr.tier]}: ${MEANS[tr.tier]}.`
+  return placed
 }
 /** A short test or odd answers: worth confirming with the teacher. */
 const checkIt = (t: TestRecord) => t.flags.includes('odd') || t.flags.includes('fast') || (t.tier!.confidence === 'Low' && !t.tier!.reasons.includes('forcedExplorers'))
@@ -63,7 +62,7 @@ function Reason({ t }: { t: TestRecord }) {
         <div className={clsx(pill, 'border-blue')}><div className="text-[11px] font-bold text-soft">Placed in</div><div className="font-extrabold text-deep">Grade {g}</div></div>
         <div className="ms-2 flex items-center gap-2" aria-label={`Level ${LEVEL[tier]} of 3`}>
           <div className="flex gap-1">{[1, 2, 3].map(i => <i key={i} className="h-5 w-2.5 rounded-full" style={{ background: i <= LEVEL[tier] ? s.dot : '#E6EDF1' }} />)}</div>
-          <span className={clsx('text-sm font-extrabold', s.fg)}>Level {LEVEL[tier]} · {MEANS[tier].split(',')[0].replace(/^./, c => c.toUpperCase())}</span>
+          <span className={clsx('text-sm font-extrabold', s.fg)}>Level {LEVEL[tier]}</span>
         </div>
       </div>
       <p className="m-0 text-sm text-ink">{why(t)}</p>

@@ -12,9 +12,8 @@ describe('admin: the reason in one sentence', () => {
       const age = 6 + Math.floor(rng() * 13), r = simulate(rng() * 8 - 1, age, bank, undefined, rng), g = r.placement!.grade, g0 = startGrade(age), w = why(r)
       const kind = r.tier!.reasons.includes('forcedExplorers') ? 'warm' : g > g0 ? 'up' : g < g0 ? 'down' : 'same'
       seen.add(kind)
-      expect(w, w).toContain({ warm: 'warm-up', up: 'moved them up', down: 'placed them in', same: 'fit Grade' }[kind])
+      expect(w, w).toContain({ warm: 'first questions', up: 'moved them up', down: 'placed them in', same: 'fit Grade' }[kind])
       expect(w).toContain(`Grade ${g}`)
-      expect(w).toMatch(/Level [123]: /)
       expect(w).not.toMatch(/undefined|NaN/)
     }
     expect([...seen].sort()).toEqual(['down', 'same', 'up', 'warm'])

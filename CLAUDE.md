@@ -5,7 +5,7 @@ The PRD is the source of truth: [iSchool Placement Test PRD](https://docs.google
 Every decision made while building goes into `PRD-updates.md` (by PRD section) until someone pastes it into the PRD.
 
 ## Storage
-- Everything goes through `src/store.ts`. With `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set (`.env.local`), tests save to Supabase (`src/cloud.ts`, plain fetch, schema in `supabase/schema.sql`). Without them, `npm run dev` keeps tests in the browser and `npm run build` fails on purpose. No fake students or demo data, except the student ID and phone: mocked in `newTest` (engine.ts) until they come from the student's iSchool record.
+- Everything goes through `src/store.ts`. With `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set (`.env.local`), tests save to Supabase (`src/cloud.ts`, plain fetch, schema in `supabase/schema.sql`). Without them, `npm run dev` keeps tests in the browser and `npm run build` fails on purpose. No fake students in a build. Exceptions: `npm run dev` without Supabase adds 20 sample students (`samples()` in store.ts) so the admin can be checked; and the student ID and phone are mocked in `newTest` (engine.ts) until they come from the student's iSchool record. Admin copy is for sales and operations: no test words like "warm-up".
 - Students can only call `save_test` directly. On the deployed site, `/admin` and `/content` need the one team login (`ADMIN_USER`, `ADMIN_PASSWORD` in Vercel), checked by `api/tests.js`. `npm run dev` needs no login (it reads with the service key from `.env.local`).
 
 ## Rules that must match the PRD
@@ -25,7 +25,7 @@ Every decision made while building goes into `PRD-updates.md` (by PRD section) u
 
 ## Views
 - Student `/`, Admin `/admin`, Content `/content/<tab>` (Stages, `/content/stages`, plays every robot, bee, game and picture stage on its own). Real paths in `App.tsx`; `vercel.json` sends every non-API path to index.html. Old `#/` links redirect.
-- Admin is for the team that talks to parents. It lists finished tests only, one row each: student (ID and phone under the name), grade, level, overall score (strength %). Clicking a row opens a simple reason for operations and sales: started at Grade X, arrow, placed in Grade Y, a 3-bar level meter, and one plain sentence (also the CSV "Reason" column). Keep it that simple. No detail page.
+- Admin is for the team that talks to parents. It lists finished tests only, one row each: student (ID and phone under the name), grade, level, overall score (strength %). Clicking a row opens a simple reason for operations and sales: started at Grade X, arrow, placed in Grade Y, a 3-bar level meter ("Level 2", no words like "on track"), and one plain sentence about the grade (also the CSV "Reason" column). Keep it that simple. No detail page.
 
 ## Brand and copy
 - Colors in `src/index.css` (@theme). Blue leads, orange accents, a little gold. Light screens at every age, no dark mode.
