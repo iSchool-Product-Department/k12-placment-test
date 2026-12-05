@@ -1,6 +1,7 @@
 import { Component, useEffect, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
-import { GraduationCap, LayoutDashboard, Library } from 'lucide-react'
+import { GraduationCap, LayoutDashboard, Library, Volume2, VolumeX } from 'lucide-react'
+import { setMuted, useMuted } from './sound'
 import StudentApp from './student/StudentApp'
 import AdminApp, { Login } from './admin/AdminApp'
 import { needsLogin } from './cloud'
@@ -31,6 +32,7 @@ class Safe extends Component<{ children: ReactNode }, { err: Error | null }> {
 export default function App() {
   const [route, setRoute] = useState(read)
   const [lang, setLang] = useState<Lang>('en')
+  const muted = useMuted()
   useEffect(() => { const f = () => { setRoute(read()); window.scrollTo(0, 0) }; addEventListener('popstate', f); return () => removeEventListener('popstate', f) }, [])
   const go = (h: string) => { history.pushState(null, '', h === 'student' ? '/' : '/' + h); setRoute(read()); window.scrollTo(0, 0) }
   // Students only see the test at /, with no tabs. On the deployed site, admin and content need the team login.
@@ -51,7 +53,11 @@ export default function App() {
             ))}
           </nav>}
           {view === 'student' && (
-            <div className="ms-auto flex rounded-full bg-deep/50 p-1">
+            <button onClick={() => setMuted(!muted)} aria-pressed={!muted} aria-label={muted ? 'Sound off' : 'Sound on'} title={muted ? 'Sound off' : 'Sound on'}
+              className="ms-auto grid h-9 w-9 place-items-center rounded-full bg-deep/50 text-white hover:bg-deep/70">{muted ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
+          )}
+          {view === 'student' && (
+            <div className="flex rounded-full bg-deep/50 p-1">
               {(['en', 'ar'] as Lang[]).map(l => <button key={l} onClick={() => setLang(l)} aria-pressed={lang === l} className={clsx('rounded-full px-2.5 py-1.5 text-sm font-extrabold', lang === l ? 'bg-white text-deep' : 'text-white/90')}>{l === 'en' ? 'EN' : 'عربي'}</button>)}
             </div>
           )}

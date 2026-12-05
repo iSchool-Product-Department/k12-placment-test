@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import { DEFAULT_CONFIG, isExpired } from './engine/engine'
+import { DEFAULT_CONFIG, isExpired, seeded, simulate, startLevel } from './engine/engine'
+import { BANK } from './data/ladder'
 import type { Config, TestRecord } from './engine/types'
 import { cloudOn, fetchTests, saveTest, type Login } from './cloud'
 
@@ -15,6 +16,8 @@ const safeGet = (k: string) => { try { return localStorage.getItem(k) } catch { 
 const safeSet = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* private mode */ } }
 
 let tests: TestRecord[] = loadLocal() ?? []
+// Local development only (npm run dev without Supabase): sample students so the admin is not empty. Never in a build.
+if (import.meta.env.DEV && !cloudOn && !tests.some(t => t.id.startsWith('sample'))) tests = [...tests, ...samples()]
 let config: Config = { ...DEFAULT_CONFIG, ...JSON.parse(safeGet(CFG_KEY) || '{}') }
 const subs = new Set<() => void>()
 const emit = () => subs.forEach(f => f())
@@ -60,3 +63,15 @@ export const store = {
 
 export const useTests = () => useSyncExternalStore(store.subscribe, store.tests)
 export const useConfig = () => useSyncExternalStore(store.subscribe, store.config)
+
+/** Sample finished tests for local development: varied ages and skill, spread over the last week. */
+function samples(): TestRecord[] {
+  const names = ['Omar Khaled', 'Laila Hassan', 'Youssef Adel', 'Mariam Samir', 'Adam Fathy', 'Nour Ahmed', 'Ziad Mostafa', 'Salma Tarek', 'Karim Nabil', 'Hana Ali', 'Seif Ibrahim', 'Malak Yasser', 'Hamza Sherif', 'Jana Wael', 'Tamim Hossam', 'Lina Amr', 'Farida Magdy', 'Marwan Essam', 'Habiba Reda', 'Fares Ayman']
+  const rng = seeded(42), now = Date.now()
+  return names.map((name, i) => {
+    const age = 6 + Math.floor(rng() * 13)
+    const r = simulate(startLevel(age) + 0.3 + (rng() - 0.5) * 2.4, age, BANK, DEFAULT_CONFIG, rng, name)
+    const createdAt = now - Math.floor(rng() * 7 * 864e5)
+    return { ...r, id: `sample${i}`, simulated: false, createdAt, finishedAt: createdAt + (8 + Math.floor(rng() * 10)) * 60e3, lang: rng() > 0.6 ? 'ar' as const : 'en' as const }
+  }).sort((a, b) => b.createdAt - a.createdAt)
+}

@@ -5,6 +5,7 @@ import type { Question } from '../engine/types'
 import type { Lang } from '../i18n'
 import { ICONS } from './icons'
 import { GameScene, type GameDef } from './GameScene'
+import { sfx } from '../sound'
 
 /* Small drawn scenes for questions that were words only (ages 6 to 9), keyed by question ID like the stages.
    Like a stage, a scene stays still while the student answers (it may mark their pick), and once Next locks
@@ -99,7 +100,7 @@ function useSteps(play: boolean | undefined, n: number, ms: number, onDone?: () 
     if (!play) { setStep(0); return }
     const fast = matchMedia('(prefers-reduced-motion: reduce)').matches
     let k = 0, id = 0
-    const tick = () => { k = fast ? n : k + 1; setStep(k); id = window.setTimeout(k < n ? tick : () => done.current?.(), fast ? 0 : Math.min(ms, 2500 / Math.max(n, 1))) }
+    const tick = () => { k = fast ? n : k + 1; if (!fast) sfx.step(); setStep(k); id = window.setTimeout(k < n ? tick : () => done.current?.(), fast ? 0 : Math.min(ms, 2500 / Math.max(n, 1))) }
     id = window.setTimeout(tick, fast ? 0 : 300)
     return () => clearTimeout(id)
   }, [play, n, ms])
