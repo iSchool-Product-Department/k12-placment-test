@@ -76,7 +76,8 @@ export interface TierResult {
 }
 
 /** code (student ID) and phone come from the student's iSchool record. */
-export interface Student { name: string; age: number; lang: 'en' | 'ar'; code?: string; phone?: string }
+/** gender picks the boy or girl character and the Arabic boy or girl wording (PRD 10). Missing on tests started before it was asked. */
+export interface Student { name: string; age: number; lang: 'en' | 'ar'; gender?: 'girl' | 'boy'; code?: string; phone?: string }
 
 /** The practice question (PRD 6.2). Wrong or slow: the Listen button stands out. Young student who could not drag: tap mode. */
 export interface Practice { ok: boolean; sec: number; readHelp: boolean; tapMode: boolean }

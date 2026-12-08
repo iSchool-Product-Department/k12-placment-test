@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { DndContext, useDraggable, useDroppable, type DragEndEvent } from '@dnd-kit/core'
 import { Apple, ArrowRight, Minus, Plus, Rocket, ShoppingBasket, Star, Volleyball } from 'lucide-react'
 import clsx from 'clsx'
-import { DEFAULT_CONFIG, aboutTotal, answer, currentQuestion, newTest } from '../engine/engine'
+import { DEFAULT_CONFIG, aboutTotal, answer, characterFile, currentQuestion, newTest, personaOf } from '../engine/engine'
 import type { AnswerValue, Practice, TestRecord } from '../engine/types'
 import { BANK, BY_ID } from '../data/ladder'
 import { T, bandOf, type Band, type Lang } from '../i18n'
@@ -13,6 +13,7 @@ import { hasSim } from '../question/Visual'
 import { scenePlays } from '../question/Scene'
 import { useDragSensors } from '../question/DragAnswers'
 import { sfx } from '../sound'
+import { Character, MADE } from '../characters/Character'
 
 type Phase = 'welcome' | 'resume' | 'practice' | 'test' | 'result'
 type Tx = typeof T.en
@@ -26,13 +27,14 @@ export default function StudentApp({ lang }: { lang: Lang }) {
   const [phase, setPhase] = useState<Phase>(open ? 'resume' : 'welcome')
   const [name, setName] = useState('')
   const [age, setAge] = useState<number | null>(null)
+  const [gender, setGender] = useState<'girl' | 'boy' | null>(null)
   const band = bandOf(rec?.age ?? age)
 
   const begin = (practice: Practice) => {
-    const r = { ...newTest({ name: name.trim(), age: age!, lang }, BANK), practice }
+    const r = { ...newTest({ name: name.trim(), age: age!, lang, gender: gender! }, BANK), practice }
     store.save(r); setRec(r); setPhase('test')
   }
-  const fresh = () => { setRec(null); setName(''); setAge(null); setPhase('welcome') }
+  const fresh = () => { setRec(null); setName(''); setAge(null); setGender(null); setPhase('welcome') }
   const fade = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -12 }, transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] } } as const
 
   return (
@@ -40,7 +42,7 @@ export default function StudentApp({ lang }: { lang: Lang }) {
       <Backdrop theme={phase === 'welcome' || phase === 'resume' ? 'none' : band} />
       <div className={clsx('relative mx-auto px-4 pb-10 pt-4 sm:pt-6', phase === 'test' ? 'max-w-screen-xl sm:px-8' : 'max-w-3xl')}>
         <AnimatePresence mode="wait">
-          {phase === 'welcome' && <motion.div key="w" {...fade}><Welcome {...{ t, band, name, setName, age, setAge }} onStart={() => setPhase('practice')} /></motion.div>}
+          {phase === 'welcome' && <motion.div key="w" {...fade}><Welcome {...{ t, band, name, setName, age, setAge, gender, setGender }} onStart={() => setPhase('practice')} /></motion.div>}
           {phase === 'resume' && rec && (
             <motion.div key="re" {...fade}>
               <Card className="text-center">
@@ -66,15 +68,36 @@ export default function StudentApp({ lang }: { lang: Lang }) {
             <motion.div key="r" {...fade}>
               {/* Students never see the result: the team contacts them with it. */}
               <Card className="py-10 text-center">
-                <Liftoff />
-                <h1 className="m-0 mt-4 text-4xl text-deep sm:text-5xl">{t.congrats}</h1>
-                <p className="mx-auto mb-0 mt-2 max-w-sm text-lg text-soft">{t.contact}</p>
+                <Finish rec={rec} t={t} />
+                <p className="mx-auto mb-0 mt-4 max-w-sm text-lg text-soft">{t.contact}</p>
               </Card>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
     </div>
+  )
+}
+
+/**
+ * Last screen (PRD 10): the student's persona character, a strength from the skill areas they got most right.
+ * Never the grade, level, score or right and wrong. Tests started before the girl or boy question keep the rocket.
+ */
+function Finish({ rec, t }: { rec: TestRecord; t: Tx }) {
+  const file = characterFile(rec, BY_ID)
+  const show = !!file && MADE.has(file)
+  useEffect(() => { if (show) sfx.liftoff() }, [show])
+  if (!show) return <><Liftoff /><h1 className="m-0 mt-4 text-4xl text-deep sm:text-5xl">{t.congrats}</h1></>
+  const g = rec.gender === 'girl' ? 0 : 1
+  const [names, lines] = t.persona[personaOf(rec, BY_ID)]
+  return (
+    <>
+      <Character name={file!} label={names[g]} size={240} />
+      <h1 className="m-0 mt-2 text-4xl text-deep sm:text-5xl">{t.congrats}</h1>
+      <p className="mb-0 mt-3 text-sm font-extrabold text-orange-deep">{t.thinkLike[g]}</p>
+      <p className="m-0 font-head text-3xl font-bold text-blue">{names[g]}</p>
+      <p className="mx-auto mb-0 mt-1 max-w-sm text-soft">{lines[g]}</p>
+    </>
   )
 }
 
@@ -101,8 +124,9 @@ function Liftoff() {
 }
 
 /* ---------------------------------------------------------------- welcome: name and age */
-function Welcome({ t, band, name, setName, age, setAge, onStart }: {
-  t: Tx; band: Band; name: string; setName: (s: string) => void; age: number | null; setAge: (n: number) => void; onStart: () => void
+function Welcome({ t, band, name, setName, age, setAge, gender, setGender, onStart }: {
+  t: Tx; band: Band; name: string; setName: (s: string) => void; age: number | null; setAge: (n: number) => void
+  gender: 'girl' | 'boy' | null; setGender: (g: 'girl' | 'boy') => void; onStart: () => void
 }) {
   const set = (v: number) => setAge(Math.min(18, Math.max(6, v)))
   return (
@@ -116,6 +140,13 @@ function Welcome({ t, band, name, setName, age, setAge, onStart }: {
           <label className="mb-1 block text-sm font-extrabold text-orange-deep" htmlFor="nm">{t.name}</label>
           <input id="nm" value={name} onChange={e => setName(e.target.value)} placeholder={t.namePh} autoComplete="off"
             className="mb-5 w-full rounded-xl border-2 border-line px-4 py-2.5 text-lg outline-none focus:border-bright" />
+          <span className="mb-1 block text-sm font-extrabold text-orange-deep" id="gn">{t.gender}</span>
+          <div className="mb-5 grid grid-cols-2 gap-3" role="radiogroup" aria-labelledby="gn">
+            {(['girl', 'boy'] as const).map(g => (
+              <button key={g} role="radio" aria-checked={gender === g} onClick={() => setGender(g)}
+                className={clsx('rounded-xl border-2 px-4 py-2.5 text-lg font-bold', gender === g ? 'border-blue bg-sky text-deep' : 'border-line bg-white text-ink hover:border-bright')}>{t[g]}</button>
+            ))}
+          </div>
           <span className="mb-1 block text-sm font-extrabold text-orange-deep">{t.age}</span>
           <div className="flex items-center justify-center gap-5">
             <button onClick={() => set((age || 13) - 1)} className="grid h-12 w-12 place-items-center rounded-full border-2 border-line bg-sky text-blue hover:border-blue" aria-label="younger"><Minus /></button>
@@ -127,7 +158,7 @@ function Welcome({ t, band, name, setName, age, setAge, onStart }: {
           </div>
           <input type="range" min={6} max={18} value={age ?? 12} onChange={e => set(+e.target.value)} className="mt-3 block w-full accent-[#FF7F1C]" aria-label={t.age} />
           <div className="mt-6 flex justify-center">
-            <Btn variant="cta" disabled={!age || !name.trim()} onClick={onStart}>{t.start} <ArrowRight size={20} className="rtl:rotate-180" /></Btn>
+            <Btn variant="cta" disabled={!age || !name.trim() || !gender} onClick={onStart}>{t.start} <ArrowRight size={20} className="rtl:rotate-180" /></Btn>
           </div>
         </div>
       </Card>
@@ -261,7 +292,7 @@ function TestRun({ rec, lang, band, onAnswer }: { rec: TestRecord; lang: Lang; b
               {cheer > 0 && (
                 <motion.span key={cheer} initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
                   className={clsx('absolute top-1 whitespace-nowrap rounded-full border border-line bg-white px-3 py-1 text-sm font-extrabold text-deep shadow-[var(--shadow-card)]', pct > 60 ? 'end-full me-1' : 'start-full ms-1')}>
-                  {t.cheers[(cheer + rec.id.length) % t.cheers.length]}
+                  {(rec.gender === 'girl' ? t.cheersGirl : t.cheers)[(cheer + rec.id.length) % t.cheers.length]}
                 </motion.span>
               )}
             </AnimatePresence>

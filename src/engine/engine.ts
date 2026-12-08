@@ -282,6 +282,37 @@ function earnHard(rec: TestRecord, bank: Question[], rng: Rng) {
   if (n && !n.fallback) { st.draws[st.i] = n; rec.used = [...used] }
 }
 
+/** PRD 10: each persona's skill strands, in the order used to break a tie that the grade task does not settle. */
+export const PERSONA_STRANDS = {
+  builder: ['Sequencing & algorithms', 'Events'],
+  'puzzle-solver': ['Logic & patterns', 'Conditionals & logic', 'Debugging & tracing'],
+  'game-maker': ['Games', 'Loops'],
+  'app-designer': ['Apps & UI'],
+  'code-wizard': ['Variables & data', 'Functions'],
+  'ai-trainer': ['AI'],
+  'cyber-guardian': ['Web, security & data', 'Digital basics'],
+} as const
+export type PersonaKey = keyof typeof PERSONA_STRANDS
+const PERSONA_KEYS = Object.keys(PERSONA_STRANDS) as PersonaKey[]
+const personaOfStrand = (strand?: string) => PERSONA_KEYS.find(k => (PERSONA_STRANDS[k] as readonly string[]).includes(strand ?? ''))
+
+/** PRD 10: the persona whose strands have the most right answers; a tie goes to the grade task's strand, then to list order. */
+export function personaOf(rec: TestRecord, byId: Map<string, Question>): PersonaKey {
+  const right = new Map<PersonaKey, number>(PERSONA_KEYS.map(k => [k, 0]))
+  for (const a of rec.answers) {
+    const p = a.ok && personaOfStrand(byId.get(a.qid)?.strand)
+    if (p) right.set(p, right.get(p)! + 1)
+  }
+  const best = Math.max(...right.values())
+  const tied = PERSONA_KEYS.filter(k => right.get(k) === best)
+  const task = personaOfStrand(rec.answers.map(a => byId.get(a.qid)).find(q => q?.pool === 'Grade task')?.strand)
+  return task && tied.includes(task) ? task : tied[0]
+}
+
+/** PRD 10: the character's look follows age (never the result, so it cannot hint at the grade): Grade 7 and up by age is the teen look. */
+export const characterFile = (rec: TestRecord, byId: Map<string, Question>) =>
+  rec.gender ? `${personaOf(rec, byId)}-${rec.gender}${startGrade(rec.age) >= 7 ? '-teen' : ''}` : undefined
+
 /** "Question 3 of about 10" (PRD 6.3): answered, plus what is left in this step, plus one more step unless this is the last. */
 export function aboutTotal(rec: TestRecord) {
   const done = rec.answers.length

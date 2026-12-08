@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
-import { Activity, BookOpen, Bot, Eye, EyeOff, FlaskConical, GitBranch, Layers, Play, RotateCcw, Search, Settings2 } from 'lucide-react'
+import { Activity, BookOpen, Bot, Sparkles, Eye, EyeOff, FlaskConical, GitBranch, Layers, Play, RotateCcw, Search, Settings2 } from 'lucide-react'
 import clsx from 'clsx'
 import { DEFAULT_CONFIG, LEVEL, POINTS, simulate } from '../engine/engine'
 import type { AnswerValue, Config, Question, Tier } from '../engine/types'
@@ -14,23 +14,66 @@ import { SIM_IDS } from '../question/Visual'
 import { SCENE_IDS } from '../question/Scene'
 import { Panel, Seg, TierBadge } from '../admin/AdminApp'
 import { TIER_STYLE } from '../admin/labels'
+import { Character, MADE, PERSONAS } from '../characters/Character'
+import { SPARK, Spark } from '../characters/Spark'
 
-type Tab = 'bank' | 'health' | 'stages' | 'settings' | 'flow' | 'tiers' | 'sim'
+type Tab = 'bank' | 'health' | 'stages' | 'characters' | 'settings' | 'flow' | 'tiers' | 'sim'
 export default function ContentApp({ route, go }: { route: string[]; go: (h: string) => void }) {
   const tab = (route[1] as Tab) || 'bank'
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div><p className="m-0 text-sm font-extrabold text-orange-deep">Content</p><h1 className="m-0 text-3xl text-deep">Questions and rules</h1></div>
-        <Seg value={tab} set={t => go(`content/${t}`)} items={[['bank', <><BookOpen size={15} /> Question bank</>], ['health', <><Activity size={15} /> Question health</>], ['stages', <><Bot size={15} /> Stages</>], ['settings', <><Settings2 size={15} /> Settings</>], ['flow', <><GitBranch size={15} /> Flowchart</>], ['tiers', <><Layers size={15} /> Levels</>], ['sim', <><FlaskConical size={15} /> Simulator</>]]} />
+        <Seg value={tab} set={t => go(`content/${t}`)} items={[['bank', <><BookOpen size={15} /> Question bank</>], ['health', <><Activity size={15} /> Question health</>], ['stages', <><Bot size={15} /> Stages</>], ['characters', <><Sparkles size={15} /> Characters</>], ['settings', <><Settings2 size={15} /> Settings</>], ['flow', <><GitBranch size={15} /> Flowchart</>], ['tiers', <><Layers size={15} /> Levels</>], ['sim', <><FlaskConical size={15} /> Simulator</>]]} />
       </div>
       {tab === 'bank' && <Bank pick={route[2]} />}
       {tab === 'health' && <Health go={go} />}
       {tab === 'stages' && <Stages />}
+      {tab === 'characters' && <Characters />}
       {tab === 'settings' && <Settings />}
       {tab === 'flow' && <Flowchart />}
       {tab === 'tiers' && <Tiers />}
       {tab === 'sim' && <Sim />}
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------- characters: the persona shown on the last screen */
+function Characters() {
+  const [run, setRun] = useState(0)
+  const [who, setWho] = useState<'girl' | 'boy'>('girl')
+  const [look, setLook] = useState<'3d' | '2d'>('3d')
+  const [age, setAge] = useState<'young' | 'teen'>('young')
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="m-0 text-sm text-soft">{look === '2d' ? 'The Spark Family, cut from the video and moved in code. Each persona has one girl and one boy from the family.' : 'Made with free AI tools. Each plays once, then rests with a gentle float. Tap one to play it again.'}</p>
+        <div className="flex items-center gap-2">
+          <Seg small value={look} set={setLook} items={[['2d', '2D Spark Family'], ['3d', '3D']]} />
+          {look === '3d' && <Seg small value={age} set={setAge} items={[['young', 'Grades 1 to 6'], ['teen', 'Grades 7 to 12']]} />}
+          <Seg small value={who} set={setWho} items={[['girl', 'Female'], ['boy', 'Male']]} />
+          <button onClick={() => setRun(r => r + 1)} className="flex items-center gap-1.5 rounded-full bg-orange px-4 py-2 font-extrabold text-white"><Play size={15} /> Play all</button>
+        </div>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {PERSONAS.map(p => {
+          const name = `${p.key}-${who}`
+          const file = age === 'teen' ? `${name}-teen` : name
+          return (
+            <section key={name} className="flex flex-col items-center rounded-3xl border border-line bg-white px-5 pb-6 pt-4 text-center shadow-[var(--shadow-card)]">
+              {look === '2d'
+                ? SPARK[name] ? <Spark key={`${name}-${run}`} who={name} size={240} /> : <div className="grid h-[312px] w-[240px] place-items-center rounded-2xl bg-mist text-sm font-bold text-soft">Coming next</div>
+                : MADE.has(file)
+                ? <Character key={`${file}-${run}`} name={file} label={p.label} size={240} />
+                : <div className="grid h-[312px] w-[240px] place-items-center rounded-2xl bg-mist text-sm font-bold text-soft">Coming next</div>}
+              <p className="m-0 mt-2 text-sm font-extrabold text-orange-deep">You think like a</p>
+              <p className="m-0 font-head text-2xl font-bold text-deep">{p.label}</p>
+              <p className="mb-0 mt-1 text-sm text-soft">{p.line}</p>
+              {look === '2d' && SPARK[name] && <p className="mb-0 mt-2 text-xs font-bold text-soft">{SPARK[name].label}</p>}
+            </section>
+          )
+        })}
+      </div>
     </div>
   )
 }

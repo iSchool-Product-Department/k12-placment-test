@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import bankJson from '../data/bank.json'
-import { answer, check, groupName, LEVEL, startGrade, isExpired, pointsOf, correctAnswer, currentQuestion, DEFAULT_CONFIG, newTest, seeded, simulate, sortBoxes, splitPair } from './engine'
+import { answer, characterFile, check, groupName, personaOf, PERSONA_STRANDS, LEVEL, startGrade, isExpired, pointsOf, correctAnswer, currentQuestion, DEFAULT_CONFIG, newTest, seeded, simulate, sortBoxes, splitPair } from './engine'
 import type { Question, TestRecord } from './types'
 import { blockIndents, codeIndents, isBlockOrder, isCodeOrder } from '../question/codeLines'
 import { ICONS } from '../question/icons'
@@ -216,5 +216,45 @@ describe('every possible score (Adaptive Rules tab)', () => {
       expect(r.answers.filter(a => a.step !== 'grade' && !a.fallback).some(a => byId.get(a.qid)!.d === 'Hard')).toBe(false)
       if (r.steps.some(s => s.name === 'grade')) expect(byId.get(r.answers.at(-1)!.qid)!.pool).toBe('Grade task')
     }
+  })
+})
+
+describe('persona (PRD 10)', () => {
+  const qOf = (strand: string, pool = 'Logic') => bank.find(q => q.strand === strand && (pool === 'Grade task') === (q.pool === 'Grade task'))!.id
+  /** A finished test from [strand, right, grade task?] rows. */
+  const rec = (rows: [string, boolean, boolean?][], extra: Partial<TestRecord> = {}): TestRecord => ({
+    ...newTest({ name: 't', age: 9, lang: 'en' }, bank, seeded(1)), status: 'done', step: undefined, ...extra,
+    answers: rows.map(([strand, ok, task]) => ({ qid: qOf(strand, task ? 'Grade task' : 'Logic'), step: task ? 'grade' : 'warmup', stepIndex: 0, lv: 2, answer: 'A', ok, sec: 5, candidates: 1, fallback: false })),
+  })
+  it('every bank strand belongs to exactly one persona', () => {
+    const all = Object.values(PERSONA_STRANDS).flat() as string[]
+    for (const s of new Set(bank.map(q => q.strand))) expect(all.filter(x => x === s), s).toHaveLength(1)
+  })
+  it('the persona with the most right answers wins, across all its strands', () => {
+    expect(personaOf(rec([['Loops', true], ['Games', true], ['AI', true], ['Apps & UI', false], ['Apps & UI', false, true]]), byId)).toBe('game-maker')
+  })
+  it('wrong answers do not count', () => {
+    expect(personaOf(rec([['AI', false], ['AI', false], ['Events', true], ['Loops', false, true]]), byId)).toBe('builder')
+  })
+  it('a tie goes to the grade task strand', () => {
+    expect(personaOf(rec([['AI', true], ['Events', true], ['Apps & UI', true, true]]), byId)).toBe('app-designer')
+    expect(personaOf(rec([['AI', true], ['Events', true], ['Apps & UI', false, true]]), byId)).toBe('builder')
+  })
+  it('nothing right still gives a persona: the grade task strand', () => {
+    expect(personaOf(rec([['AI', false], ['Loops', false, true]]), byId)).toBe('game-maker')
+  })
+  it('every simulated test gets a persona', () => {
+    const rng = seeded(3)
+    for (let i = 0; i < 50; i++) expect(Object.keys(PERSONA_STRANDS)).toContain(personaOf(simulate(1 + rng() * 6, 6 + Math.floor(rng() * 13), bank, DEFAULT_CONFIG, rng), byId))
+  })
+  it('the character follows age and gender, not the result', () => {
+    const rows: [string, boolean, boolean?][] = [['AI', true], ['Loops', false, true]]
+    expect(characterFile(rec(rows, { gender: 'girl', age: 11 }), byId)).toBe('ai-trainer-girl')
+    expect(characterFile(rec(rows, { gender: 'boy', age: 12 }), byId)).toBe('ai-trainer-boy-teen')
+    expect(characterFile(rec(rows, { age: 12 }), byId)).toBeUndefined()
+  })
+  it('every persona has a picture for each gender and age', () => {
+    for (const k of Object.keys(PERSONA_STRANDS)) for (const g of ['girl', 'boy']) for (const t of ['', '-teen'])
+      expect(existsSync(`public/characters/${k}-${g}${t}.jpg`), `${k}-${g}${t}`).toBe(true)
   })
 })
