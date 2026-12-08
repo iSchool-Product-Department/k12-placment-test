@@ -39,7 +39,7 @@ export default function ContentApp({ route, go }: { route: string[]; go: (h: str
 }
 
 /* ---------------------------------------------------------------- characters: the persona shown on the last screen */
-function Characters() {
+export function Characters() {
   const [run, setRun] = useState(0)
   const [who, setWho] = useState<'girl' | 'boy'>('girl')
   const [look, setLook] = useState<'3d' | '2d'>('3d')

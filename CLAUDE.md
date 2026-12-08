@@ -6,7 +6,7 @@ Every decision made while building goes into `PRD-updates.md` (by PRD section) u
 
 ## Storage
 - Everything goes through `src/store.ts`. With `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set (`.env.local`), tests save to Supabase (`src/cloud.ts`, plain fetch, schema in `supabase/schema.sql`). Without them, `npm run dev` keeps tests in the browser and `npm run build` fails on purpose. No fake students in a build. Exceptions: `npm run dev` without Supabase adds 20 sample students (`samples()` in store.ts) so the admin can be checked; and the student ID and phone are mocked in `newTest` (engine.ts) until they come from the student's iSchool record. Admin copy is for sales and operations: no test words like "warm-up".
-- Students can only call `save_test` directly. On the deployed site, `/admin` and `/content` need the one team login (`ADMIN_USER`, `ADMIN_PASSWORD` in Vercel), checked by `api/tests.js`. `npm run dev` needs no login (it reads with the service key from `.env.local`).
+- Students can only call `save_test` directly. On the deployed site, `/admin` and `/content` need the one team login (except `/content/characters`, open to anyone with the link: only public pictures and videos) (`ADMIN_USER`, `ADMIN_PASSWORD` in Vercel), checked by `api/tests.js`. `npm run dev` needs no login (it reads with the service key from `.env.local`).
 
 ## Rules that must match the PRD
 - Placement logic is PRD section 5. `src/engine/engine.ts` implements it, and every row of the "Every possible score" table (5.3) has a test in `src/engine/engine.test.ts`. Change the PRD, the engine and the test together, then run `npm test`.
