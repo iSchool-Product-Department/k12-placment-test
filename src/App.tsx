@@ -5,7 +5,7 @@ import { setMuted, useMuted } from './sound'
 import StudentApp from './student/StudentApp'
 import AdminApp, { Login } from './admin/AdminApp'
 import { needsLogin } from './cloud'
-import ContentApp from './content/ContentApp'
+import ContentApp, { Characters } from './content/ContentApp'
 import type { Lang } from './i18n'
 
 // Real paths: / is the student test, /admin, /admin/<id>, /content/<tab>. Old #/admin links still land in the right place.
@@ -65,7 +65,9 @@ export default function App() {
       </header>
       <main><Safe key={route.join('-')}>
         {view === 'student' && <StudentApp key={lang} lang={lang} />}
-        {view !== 'student' && !signedIn && <Login done={() => setSignedIn(true)} />}
+        {/* Characters is open to anyone with the link: only public pictures and videos, no test data */}
+        {view === 'content' && route[1] === 'characters' && !signedIn && <div className="mx-auto max-w-6xl px-4 py-6"><Characters /></div>}
+        {view !== 'student' && !signedIn && !(view === 'content' && route[1] === 'characters') && <Login done={() => setSignedIn(true)} />}
         {view === 'admin' && signedIn && <AdminApp />}
         {view === 'content' && signedIn && <ContentApp route={route} go={go} />}
       </Safe></main>

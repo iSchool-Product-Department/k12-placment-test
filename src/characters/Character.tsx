@@ -8,6 +8,8 @@ import { T } from '../i18n'
   Wan 2.2 for the motion), with the background cleaned to pure white so they sit on a light screen.
   Files live in public/characters/<name>.mp4 and .jpg (the still for reduced motion and while loading).
   It plays once when it appears, then rests on its last frame with a gentle float. A tap plays it again.
+  No blend mode on the video: with several playing at once (Content > Play all) the browser drew some blank or
+  at the wrong size. Videos always sit on a white card, and their background is already pure white.
   Characters without a video yet (made on this Mac when the free video quota ran out) are the still,
   moved in code instead: a hop in with a landing squash, then breathing and a gentle sway from the feet.
 */
@@ -35,7 +37,7 @@ export function Character({ name, label, size = 300 }: { name: string; label: st
           ? <img src={`${src}.jpg`} alt={label} width={size} className="block w-full mix-blend-multiply" />
           : <video ref={video} src={`${src}.mp4`} poster={`${src}.jpg`} autoPlay muted playsInline aria-label={label}
               onClick={() => { const v = video.current; if (v) { v.currentTime = 0; v.play() } }}
-              className="block w-full cursor-pointer mix-blend-multiply" />}
+              className="block w-full cursor-pointer" />}
       </motion.div>
     </motion.div>
   )

@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { DndContext, useDraggable, useDroppable, type DragEndEvent } from '@dnd-kit/core'
 import { Apple, ArrowRight, Minus, Plus, Rocket, ShoppingBasket, Star, Volleyball } from 'lucide-react'
 import clsx from 'clsx'
-import { DEFAULT_CONFIG, aboutTotal, answer, characterFile, currentQuestion, newTest, personaOf } from '../engine/engine'
+import { DEFAULT_CONFIG, aboutTotal, answer, characterFile, currentQuestion, newTest, personaOf, startGrade } from '../engine/engine'
 import type { AnswerValue, Practice, TestRecord } from '../engine/types'
 import { BANK, BY_ID } from '../data/ladder'
 import { T, bandOf, type Band, type Lang } from '../i18n'
@@ -144,7 +144,13 @@ function Welcome({ t, band, name, setName, age, setAge, gender, setGender, onSta
           <div className="mb-5 grid grid-cols-2 gap-3" role="radiogroup" aria-labelledby="gn">
             {(['girl', 'boy'] as const).map(g => (
               <button key={g} role="radio" aria-checked={gender === g} onClick={() => setGender(g)}
-                className={clsx('rounded-xl border-2 px-4 py-2.5 text-lg font-bold', gender === g ? 'border-blue bg-sky text-deep' : 'border-line bg-white text-ink hover:border-bright')}>{t[g]}</button>
+                className={clsx('flex flex-col items-center gap-1.5 rounded-2xl border-2 px-4 pb-2.5 pt-3 text-lg font-bold transition-colors', gender === g ? 'border-blue bg-sky text-deep' : 'border-line bg-white text-ink hover:border-bright')}>
+                {/* the face of the character they meet at the end; teen look by age, the same rule as characterFile */}
+                <motion.img src={`/characters/face-${g}${age && startGrade(age) >= 7 ? '-teen' : ''}.jpg`} alt="" width={72} height={72} draggable={false}
+                  animate={gender === g ? { scale: [1, 1.12, 1] } : { scale: 1 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  className={clsx('h-[72px] w-[72px] select-none rounded-full ring-[3px] ring-offset-2', gender === g ? 'ring-blue ring-offset-sky' : 'ring-line ring-offset-white')} />
+                {t[g]}
+              </button>
             ))}
           </div>
           <span className="mb-1 block text-sm font-extrabold text-orange-deep">{t.age}</span>
